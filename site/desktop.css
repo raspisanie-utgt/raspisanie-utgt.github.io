@@ -22,7 +22,9 @@
 .desk .desk-bar .eyebrow { grid-column: 2; grid-row: 2; align-self: start; color: rgba(255, 255, 255, .82); font-size: 15px; }
 .desk .desk-bar .specialty { display: none; }
 .desk .desk-bar .chips { grid-column: 3; grid-row: 1 / 3; display: flex; gap: 8px; align-items: center; }
+.desk .desk-bar .chips { flex-wrap: wrap; max-width: 310px; }
 .desk .desk-bar .group-chip { background: rgba(255, 255, 255, .18); color: #fff; border-color: transparent; font-size: 20px; }
+.desk .desk-bar .my-group-back { font-size: 14px; }
 .desk .desk-bar .theme-btn { background: rgba(255, 255, 255, .12); color: #fff; border-color: transparent; }
 .desk .desk-bar .group-chip:hover, .desk .desk-bar .theme-btn:hover { background: rgba(255, 255, 255, .28); }
 /* полоса дней — справа сверху, «до каникул» с полоской — под ней */

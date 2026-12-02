@@ -7,6 +7,7 @@
   "use strict";
   var A = window.Agenda, C = window.Calendar;
   var STORE_KEY = "utgt-group", WHO_KEY = "utgt-who", TEACHER_KEY = "utgt-teacher", LANG_KEY = "utgt-lang", YEAR_KEY = "utgt-group-year";
+  var HOME_KEY = "utgt-home-group", HOME_YEAR_KEY = "utgt-home-group-year";
   var state = { weekOpen: {}, infoOpen: null, offset: 0, data: null, zamena: {}, group: null, teacher: null, schedules: {}, open: {}, pickWho: "group" };
   var params = new URLSearchParams(location.search);
   var roomSurvey = window.UTGTRoomSurvey ? window.UTGTRoomSurvey.mount(window, document) : { select: function () {}, update: function () {} };
@@ -284,6 +285,7 @@
   // уже не рисуется (на медленном интернете иначе мог показаться не тот день)
   function outdated(token) { return token !== render.token; }
   function render(animate) {
+    drawMyGroup();
     var now = A.moscowNow(), token = render.token = (render.token || 0) + 1;
     setClock(now.time);
     state.animNext = animate ? (animate === "next" || animate === "prev" ? animate : true) : false;
@@ -1620,13 +1622,14 @@
   // ---------- выбор группы ----------
 
   function drawPicker() {
+    var home = homeGroup();
     var byCourse = {};
     state.data.groups.forEach(function (g) { (byCourse[g.course] = byCourse[g.course] || []).push(g); });
     $("courses").innerHTML = Object.keys(byCourse).sort().map(function (k, i) {
       return '<section class="course" style="--i:' + i + '"><h3>' + k + " курс</h3><div class=\"grid\">" +
         byCourse[k].map(function (g) {
           return '<button type="button" data-group="' + esc(g.group) + '" aria-current="' +
-            (g.group === state.group) + '">' + esc(g.group) + "</button>";
+            (g.group === state.group) + '"' + (g.group === home ? ' aria-label="' + esc(g.group) + ', моя группа"' : '') + '>' + esc(g.group) + (g.group === home ? ' <span aria-hidden="true">★</span>' : '') + "</button>";
         }).join("") + "</div></section>";
     }).join("");
     var teachers = state.teacherList || [];
@@ -1716,6 +1719,7 @@
   }
 
   function setGroup(name) {
+    if (!state.group && !state.teacher && !homeGroup()) saveHomeGroup(name);
     state.group = name;
     state.teacher = null;
     store(STORE_KEY, name);
@@ -1759,6 +1763,36 @@
   }
 
   $("groupBtn").addEventListener("click", openPicker);
+  function homeGroup() {
+    var name = state.homeGroup !== undefined ? state.homeGroup : store(HOME_KEY);
+    return name && (!state.data || groupInfo(name)) ? name : null;
+  }
+  function saveHomeGroup(name) {
+    state.homeGroup = name;
+    store(HOME_KEY, name || "");
+    store(HOME_YEAR_KEY, String(studyYearNow()));
+  }
+  function drawMyGroup() {
+    var home = homeGroup(), mine = !!home && home === state.group && !state.teacher;
+    var star = $("myGroupStar"), back = $("myGroupBack");
+    star.hidden = !state.group || !!state.teacher;
+    star.textContent = mine ? "★" : "☆";
+    star.setAttribute("aria-pressed", String(mine));
+    var label = mine ? "Моя группа " + home + ": убрать звёздочку" : "Сделать " + (state.group || "группу") + " моей группой";
+    star.setAttribute("aria-label", label);
+    star.title = label;
+    back.hidden = !home || mine;
+    back.innerHTML = home ? '★ Моя группа <span class="my-group-number">' + esc(home) + '</span>' : "";
+  }
+  $("myGroupStar").addEventListener("click", function () {
+    if (!state.group || state.teacher) return;
+    saveHomeGroup(homeGroup() === state.group ? null : state.group);
+    drawMyGroup();
+  });
+  $("myGroupBack").addEventListener("click", function () {
+    var home = homeGroup();
+    if (home) setGroup(home);
+  });
   $("courses").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-group]");
     if (!b) return;
@@ -2055,6 +2089,16 @@
       else { try { localStorage.removeItem(STORE_KEY); } catch (e) {} }
     }
     if (g) store(YEAR_KEY, String(Math.max(was, y)));
+    // Основная группа хранится независимо от последней открытой и тоже переходит на курс выше.
+    if (store(HOME_KEY) === null && g) {
+      store(HOME_KEY, store(STORE_KEY) || "");
+      store(HOME_YEAR_KEY, String(Math.max(was, y)));
+    }
+    var home = store(HOME_KEY), homeYear = +store(HOME_YEAR_KEY) || y;
+    if (home && homeYear < y) {
+      store(HOME_KEY, A.promote(home, y - homeYear) || "");
+    }
+    if (home) store(HOME_YEAR_KEY, String(Math.max(homeYear, y)));
   }
   promoteStored();
 
@@ -2062,7 +2106,7 @@
   // а не пустые «Группа / Расписание» (данные на слабом интернете идут несколько секунд)
   (function () {
     var now = A.moscowNow(), who = params.get("group") || params.get("teacher") ||
-      (store(WHO_KEY) === "teacher" ? store(TEACHER_KEY) : store(STORE_KEY));
+      (store(WHO_KEY) === "teacher" ? store(TEACHER_KEY) : homeGroup() || store(STORE_KEY));
     setClock(now.time);
     drawStrip(now);
     document.querySelectorAll(".tabs button").forEach(function (b) {
@@ -2099,7 +2143,7 @@
         });
       }
       promoteStored();  // расписание на сайте уже на новый учебный год — группа тоже
-      var wanted = params.get("group") || store(STORE_KEY);
+      var wanted = params.get("group") || homeGroup() || store(STORE_KEY);
       if (state.promoted && wanted === state.promoted.from) {
         wanted = state.promoted.to;
         if (wanted) params.set("group", wanted); else params.delete("group");

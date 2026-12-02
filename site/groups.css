@@ -6,6 +6,11 @@
   font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
 }
 .group-chip .chev { font-size: 12px; }
+.my-group-star { min-width: 44px; min-height: 44px; justify-content: center; padding: 4px 8px; }
+.my-group-back { display: block; font-size: 14px; min-height: 44px; max-width: 100%; }
+.my-group-number { white-space: nowrap; }
+.my-group-star[hidden], .my-group-back[hidden] { display: none; }
+.group-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .unverified { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 14px; }
 
