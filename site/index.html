@@ -39,7 +39,7 @@
       var q = new URLSearchParams(location.search), g = q.get("group");
       if (q.get("teacher") || (!g && get("utgt-who") === "teacher" && get("utgt-teacher"))) {
         Object.keys(files).forEach(function (k) { go("data/groups/" + files[k]); });
-      } else if (files[g = g || get("utgt-group")]) go("data/groups/" + files[g]);
+      } else if (files[g = g || get("utgt-home-group") || get("utgt-group")]) go("data/groups/" + files[g]);
       var d = q.get("date") ? new Date(q.get("date") + "T12:00:00Z") : new Date(Date.now() + 3 * 3600e3);
       if (isNaN(d.getTime())) d = new Date(Date.now() + 3 * 3600e3); // неправильная дата в адресе
       for (var i = 0; i < 2; i++) {
@@ -62,7 +62,8 @@
         <div class="chips">
           <button type="button" id="groupBtn" class="group-chip" aria-haspopup="dialog">
           <span id="groupName">Группа</span><span class="chev" aria-hidden="true">▾</span>
-        </button><button type="button" id="themeBtn" class="theme-btn" aria-label="Тема оформления"><span class="ico" aria-hidden="true"></span><span class="lbl"></span></button>
+        </button><button type="button" id="myGroupStar" class="group-chip my-group-star" aria-label="Сделать моей группой" aria-pressed="false" hidden>☆</button><button type="button" id="themeBtn" class="theme-btn" aria-label="Тема оформления"><span class="ico" aria-hidden="true"></span><span class="lbl"></span></button>
+          <button type="button" id="myGroupBack" class="group-chip my-group-back" hidden></button>
         </div>
         <p class="eyebrow">УТЖТ <span id="week"></span></p>
         <p class="specialty" id="specialty"></p>
@@ -245,7 +246,7 @@
         <button type="button" role="tab" data-who="group">Я студент</button>
         <button type="button" role="tab" data-who="teacher">Я преподаватель</button>
       </div>
-      <p class="picker-hint">Выбор запомнится на этом устройстве.</p>
+      <p class="picker-hint">Откройте группу и нажмите ☆ рядом с её названием, чтобы сделать её своей. Выбор сохранится на этом устройстве.</p>
       <div id="courses"></div>
       <div id="teacherList" class="tlist" hidden></div>
     </form>
