@@ -63,7 +63,7 @@ jobs:
 
       - name: Сохранить отчёты и скриншоты проверки
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nochnaya-proverka-${{ github.run_id }}
           path: _proverka/
