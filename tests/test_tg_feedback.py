@@ -91,9 +91,27 @@ def test_run_creates_issues_replies_and_acknowledges():
                            ("Telegram: Пассивный доход, инвестиции t.me/xxx", ["telegram", "возможно спам"])]
     sent = [(p["chat_id"], p["text"]) for m, p in bot.calls if m == "sendMessage"]
     assert sent == [(1, T.GREETING), (2, T.THANKS)]  # спамеру не отвечаем, группы игнорируем
-    assert "в течение дня" in T.THANKS.lower()
-    assert "не сохраняются" in T.THANKS and "почту" in T.THANKS
+    for notice in (T.GREETING, T.THANKS):
+        assert "без истории переписки" in notice
+        assert "не сохраняет имя, аккаунт и номер чата" in notice
+        assert "в одном сообщении" in notice
+        assert "raspisanie.utgt@gmail.com" in notice
+        assert "публичном списке задач" in notice
+        assert "https://raspisanie-utgt.github.io/privacy.html" in notice
     assert bot.calls[-1] == ("getUpdates", {"offset": 14, "timeout": 0})
+
+
+def test_each_message_is_a_separate_appeal_without_chat_history():
+    updates = [
+        {"update_id": 41, "message": msg("Ошибка в расписании", mid=1, chat=42)},
+        {"update_id": 42, "message": msg("Ну что?", mid=2, chat=42)},
+    ]
+    bot, repo = FakeBot(updates), FakeRepo()
+    assert T.run(bot, repo, log=lambda *_: None) == 2
+    assert "Ну что?" not in repo.bodies[0]
+    assert "Ошибка в расписании" not in repo.bodies[1]
+    assert all("anya_secret" not in body for body in repo.bodies)
+    assert [p["text"] for m, p in bot.calls if m == "sendMessage"] == [T.THANKS, T.THANKS]
 
 
 def test_run_without_updates_does_nothing():
