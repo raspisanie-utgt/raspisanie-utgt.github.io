@@ -1,7 +1,7 @@
 """Последние новости с сайта УТЖТ и посты сообщества ВКонтакте -> data/news.json (заголовок, дата, ссылка).
 
-Посты ВК берутся, только если задан ключ доступа VK_SERVICE_TOKEN (сервисный ключ приложения ВК,
-хранится в секретах GitHub). Без ключа — только новости сайта, прежние посты ВК остаются.
+Посты ВК берутся из VK_CALLBACK_FEED либо через VK_SERVICE_TOKEN. При недоступном или ещё
+не подключённом источнике прежние посты ВК остаются. Callback получает только новые посты.
 
     python tools/news.py
     python tools/news.py --html сохранённая_страница.html
@@ -140,6 +140,25 @@ def vk_posts(token):
     return vk_parse(data["response"]["items"])
 
 
+def vk_callback_posts(url):
+    # This is a public feed, never a secret-bearing URL or an arbitrary fetch target.
+    if url != "https://utgt-vk-news.konstantingrumeza.workers.dev/news.json":
+        raise ValueError("Неизвестный источник новостей")
+    r = requests.get(url, timeout=30, headers=UA)
+    r.raise_for_status()
+    data = r.json()
+    if not isinstance(data, dict) or data.get("schema") != 1 or data.get("group_id") != VK_GROUP:
+        raise ValueError("Некорректный источник новостей")
+    if data.get("initialized") is False:
+        return None  # An unconnected feed is not proof of an empty wall.
+    posts = data.get("items")
+    if data.get("initialized") is not True or not isinstance(posts, list) or len(posts) > 50:
+        raise ValueError("Некорректная лента")
+    if any(not isinstance(p, dict) or p.get("owner_id") != -VK_GROUP or p.get("from_id") != -VK_GROUP for p in posts):
+        raise ValueError("Чужая стена")
+    return vk_parse(posts)
+
+
 def blocked(item, text):
     return bool(BLOCK.search(item["title"]) or BLOCK.search(text or ""))
 
@@ -190,10 +209,18 @@ def main():
         checked.intersection_update(it["url"] for it in college)
     # посты ВК: текст уже есть, проверяется сразу; если ВК не ответил — остаются прежние посты
     token = os.environ.get("VK_SERVICE_TOKEN")
+    feed = os.environ.get("VK_CALLBACK_FEED")
     vk = None
-    if not args.html and not token:
+    if feed and not args.html:
+        try:
+            vk = vk_callback_posts(feed)
+        except (requests.RequestException, KeyError, TypeError, ValueError) as e:
+            print(f"Лента Callback ВК недоступна ({type(e).__name__}). Сохранённые посты остаются.", file=sys.stderr)
+        if vk is None:
+            print("Лента Callback ВК пока не подтвердила новые посты.", file=sys.stderr)
+    if not args.html and not token and not feed:
         print("ВК: обновление пропущено — не настроен VK_SERVICE_TOKEN.", file=sys.stderr)
-    elif token and not args.html:
+    if token and vk is None and not args.html:
         try:
             vk = vk_posts(token)
         except VKAPIError as e:
@@ -201,10 +228,10 @@ def main():
             print(f"ВК не ответил (ошибка API{code}). Сохранённые посты остаются на сайте.", file=sys.stderr)
         except (requests.RequestException, KeyError, TypeError, ValueError) as e:
             print(f"ВК не ответил ({type(e).__name__}). Сохранённые посты остаются на сайте.", file=sys.stderr)
-        else:
-            for it in vk:
-                if blocked(it, it.pop("text")):
-                    hidden.add(it["url"])
+    if vk is not None:
+        for it in vk:
+            if blocked(it, it.pop("text")):
+                hidden.add(it["url"])
     if college is None and vk is None:
         return 1
 
