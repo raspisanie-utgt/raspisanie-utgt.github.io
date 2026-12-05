@@ -36,7 +36,7 @@ CONTEXT_NOTICE = ("Для защиты ваших данных бот не со�
                   "Политика обработки данных: https://raspisanie-utgt.github.io/privacy.html")
 
 GREETING = ("Привет! Это бот сайта с расписанием УТЖТ.\n"
-            "Напишите, если нашли ошибку в расписании или заменах, или есть идея.\n\n"
+            "Нашли ошибку или есть идея? Для публичного обращения отправьте /report и текст в одном сообщении.\n\n"
             + CONTEXT_NOTICE)
 THANKS = ("Спасибо! Сообщение получено ✅\n"
           "Автор сайта рассмотрит ваше обращение.\n\n"
@@ -44,6 +44,11 @@ THANKS = ("Спасибо! Сообщение получено ✅\n"
 # личное в тексте сообщения: телефоны, почта, @упоминания
 PRIVATE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|(?<!\w)@\w{3,}|(?:\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b")
 NOT_TEXT = "Пока принимаем только текстовые сообщения — опишите, пожалуйста, словами."
+PUBLIC_OPT_IN = ("Сообщение не опубликовано. Чтобы отправить публичное обращение без личных данных, "
+                 "напишите /report и весь текст в одном сообщении. "
+                 "Для личного обращения: raspisanie.utgt@gmail.com.")
+PRIVATE_NOTICE = ("Сообщение не опубликовано: в тексте обнаружены контактные данные. "
+                  "Удалите их и отправьте /report с текстом заново или напишите на почту.")
 
 
 def spam_reason(text):
@@ -168,19 +173,30 @@ def handle(msg, bot, repo, log, assignee=None):
     if not msg or msg.get("chat", {}).get("type") != "private":
         return False
     chat = msg["chat"]["id"]
-    if (msg.get("text") or "").startswith("/start"):
+    raw = (msg.get("text") or msg.get("caption") or "").strip()
+    if raw.split(maxsplit=1)[:1] == ["/start"]:
         say(bot, chat, GREETING, log)
         return False
-    issue = issue_for(msg)
-    if issue is None:
-        say(bot, chat, NOT_TEXT, log)
+    match = re.fullmatch(r"/report(?:\s+([\s\S]+))?", raw, flags=re.I)
+    if not match or not (match.group(1) or "").strip():
+        if not raw:
+            say(bot, chat, NOT_TEXT, log)
+        elif not spam_reason(raw):
+            say(bot, chat, PUBLIC_OPT_IN, log)
         return False
-    # назначение на человека -> пуш «Assigned» в приложении GitHub; спам никому не назначаем
-    spam = SPAM_LABEL in issue[2]
-    number = repo.create_issue(*issue, assignees=[assignee] if assignee and not spam else [])
-    log(f"задача #{number}: {issue[0]}" + (" [спам?]" if SPAM_LABEL in issue[2] else ""))
-    if SPAM_LABEL not in issue[2]:
-        say(bot, chat, THANKS, log)
+    text = match.group(1).strip()
+    if PRIVATE.search(text):
+        say(bot, chat, PRIVATE_NOTICE, log)
+        return False
+    issue = issue_for({"text": text})
+    if issue is None:
+        say(bot, chat, PUBLIC_OPT_IN, log)
+        return False
+    if SPAM_LABEL in issue[2]:
+        return False
+    number = repo.create_issue(*issue, assignees=[assignee] if assignee else [])
+    log(f"создано обращение #{number}")
+    say(bot, chat, THANKS, log)
     return True
 
 

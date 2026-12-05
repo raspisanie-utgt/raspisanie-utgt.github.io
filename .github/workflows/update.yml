@@ -21,6 +21,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  feedback:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'push'
+    uses: ./.github/workflows/feedback.yml
+    permissions:
+      issues: write
+    secrets: inherit
+
   update:
     runs-on: ubuntu-24.04  # не ubuntu-latest: новая система могла бы поменять tesseract и распознавание
     steps:
