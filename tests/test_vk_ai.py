@@ -229,6 +229,40 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(photo.read_bytes(), b"original")
             self.assertEqual((root / "vk-result.json").read_bytes(), saved)
 
+    def test_oversize_order_keeps_all_pages_for_manual_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            incoming = root / "vk-incoming"
+            incoming.mkdir()
+            expected = {}
+            for i in range(1, vk_zamena.MAX_PHOTOS + 2):
+                name = f"90_{i}.png"
+                expected[name] = f"page {i}".encode()
+                (incoming / name).write_bytes(expected[name])
+            with (patch.object(vk_zamena, "date_from_image") as read,
+                  patch.object(vk_zamena.scraper, "ocr_table") as ocr):
+                result = vk_zamena.process_incoming(root, out_dir=root / "out", log=lambda _: None)[0]
+                self.assertEqual(result["status"], "uncertain")
+                self.assertIn("полный комплект", result["reason"])
+                read.assert_not_called()
+                ocr.assert_not_called()
+            self.assertFalse((root / "out").exists())
+            archive = vk_zamena.review_folder(root, result["inputs"])
+            self.assertEqual({p.name: p.read_bytes() for p in archive.iterdir()}, expected)
+            self.assertEqual(list(incoming.iterdir()), [])
+
+    def test_oversize_cli_order_does_not_download_partial_set(self):
+        urls = ",".join(f"https://example.invalid/{i}.png"
+                        for i in range(vk_zamena.MAX_PHOTOS + 1))
+        with (patch.object(sys, "argv", ["vk_zamena.py", "--url", urls, "--dry"]),
+              patch.object(vk_zamena, "download") as download,
+              patch.object(vk_zamena, "publish") as publish):
+            with self.assertRaises(SystemExit) as result:
+                vk_zamena.main()
+            self.assertEqual(result.exception.code, 2)
+            download.assert_not_called()
+            publish.assert_not_called()
+
     def test_existing_manual_day_bypasses_ocr_and_openrouter(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
