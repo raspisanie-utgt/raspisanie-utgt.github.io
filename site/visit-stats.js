@@ -28,7 +28,29 @@
     var c = categories(nav, screen, match);
     return "v=2&app=" + (app ? "1" : "0") + "&dev=" + c.dev + "&os=" + c.os + "&br=" + c.br;
   }
-  var api = { categories: categories, query: query };
+  // Keep the daily local claim to avoid duplicate requests from other tabs.
+  // On a transport rejection, release only our current-day claim and permit a later attempt.
+  // A no-cors response is opaque; this is not an acknowledgment of a spreadsheet write.
+  function dailyCounter(options) {
+    var claimed = null, pending = false;
+    return function () {
+      var day = options.day();
+      if (pending || claimed === day || options.skip() || options.read() === day) return Promise.resolve(false);
+      pending = true;
+      claimed = day;
+      options.write(day);
+      return Promise.resolve().then(options.send).then(function () {
+        pending = false;
+        return true;
+      }, function () {
+        pending = false;
+        claimed = null;
+        if (options.read() === day) options.write("");
+        return false;
+      });
+    };
+  }
+  var api = { categories: categories, query: query, dailyCounter: dailyCounter };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.VisitStats = api;
 })(typeof window !== "undefined" ? window : this);
