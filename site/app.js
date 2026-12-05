@@ -423,7 +423,7 @@
         var body = ag.items.length ? ag.items.map(function (it) {
           var who = shortTeacher(it.teacher);
           return '<li class="' + (it.changed ? "changed" : "") + '"><span class="t">' + it.startText + "</span>" +
-            '<span class="s">' + esc(nice(it.subject)) + (it.changed ? ' <span class="tag">замена</span>' : "") + "</span>" +
+            '<span class="s">' + esc(nice(it.subject)) + (A.roomNotice(it) ? " ⚠️ " + esc(A.roomNotice(it)) : "") + (it.changed ? ' <span class="tag">замена</span>' : "") + "</span>" +
             '<span class="r">' + esc(String(it.room || "").split(" / ").map(roomLabel).join(" / ")) + "</span>" +
             detHTML(it, [nice(it.subject) !== it.subject ? it.subject : "", who, it.was ? "Было по расписанию: " + nice(it.was) : ""].concat(roomPlaces(it.room))) + "</li>";
         }).join("") : '<li class="none">' + (ag.off ? esc(ag.off.reason) : "Занятий нет") + "</li>";
@@ -1153,7 +1153,8 @@
         '<div class="time">' + it.startText + "<small>" + it.endText + "</small></div>" +
         '<div><div class="subj">' + subjectsHTML(it.subject) + tags + "</div>" +
         '<div class="who">' + [esc(who), n ? '<span class="nw">' + n + "</span>" : ""].filter(Boolean).join(" · ") + "</div>" + wasLine + "</div>" +
-        '<div class="room">' + roomsHTML(it.room) + "</div>" +
+        '<div class="room">' + roomsHTML(it.roomUnspecified ? '' : it.room) + "</div>" +
+        (A.roomNotice(it) ? '<div class="who" style="grid-column:1/-1">⚠️ ' + esc(A.roomNotice(it)) + '</div>' : '') +
         '<div class="full"><div><div class="in">' + fullSubject(it.subject) + teacherInfo(it.teacher, it) +
           (roomPlaces(it.room).length ? '<small class="place">' + roomPlaces(it.room).map(esc).join("<br>") + "</small>" : "") +
           "</div></div></div>" +

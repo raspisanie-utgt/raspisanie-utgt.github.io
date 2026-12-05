@@ -101,7 +101,7 @@
         if (c.time && c.subject !== CANCEL) {
           var t = toMin(c.time);
           extra.push({ lessons: [], start: t, end: t + 45, subject: c.subject, teacher: "", room: c.room,
-            changed: true, uncertain: c.uncertain });
+            changed: true, uncertain: c.uncertain, roomUnspecified: !String(c.room || "").trim() });
         }
         return;
       }
@@ -132,6 +132,7 @@
             room: c.room || (same ? old.room : ""),
             block: "z" + i,
             changed: !(same && (!c.room || c.room === old.room)),
+            roomUnspecified: !String(c.room || "").trim(),
             was: old && !same ? old.subject : null,
             uncertain: c.uncertain
           };
@@ -154,6 +155,7 @@
       items.push({ lessons: [n], start: t.start, end: t.end, subject: l.subject, teacher: l.teacher,
         room: l.room, block: l.block, changed: l.changed, was: l.was || null, uncertain: !!l.uncertain,
         maybeCancel: !!l.maybeCancel });
+      if (l.roomUnspecified) items[items.length - 1].roomUnspecified = true;
     });
     items = items.concat(extra).sort(function (a, b) { return a.start - b.start; });
     items.forEach(function (it) {
@@ -259,12 +261,17 @@
   }
 
   // Коротко, одной строкой (ответ бота «какие пары»): «Химия, Физика (возможно, отменена).» и пометки
+  function roomNotice(it) {
+    return it.roomUnspecified ? "В распоряжении кабинет не указан — возможен дистант. Уточните у преподавателя." : "";
+  }
+
   function shortText(ag, z) {
     if (ag.expired) return "расписания нового семестра на сайте пока нет — смотрите на сайте техникума.";
     var parts = [];
     ag.items.forEach(function (it) {
       if (/Разговоры о важном/i.test(it.subject)) return;
-      var s = it.subject + (it.maybeCancel ? " (возможно, отменена)" : "");
+      var s = it.subject + (it.maybeCancel ? " (возможно, отменена)" : "") +
+        (roomNotice(it) ? " (кабинет не указан — возможен дистант, уточните у преподавателя)" : "");
       if (parts.indexOf(s) < 0) parts.push(s);
     });
     if (!parts.length) return "пар нет" + (ag.off ? " — " + ag.off.reason : ag.weekday === 7 ? " — воскресенье" : "") + ".";
@@ -298,7 +305,7 @@
   // BOT_API — версия того, чем пользуется бот домашки (dz-bot/bot.gs): zamenaForGroup, groupDay, shortText, staleSince.
   // Поменяли их вид — поднять версию и поправить бота (тест «договор с ботом» в tests/agenda.test.js напомнит).
   var api = { BOT_API: 1, langOf: langOf, forLanguage: forLanguage, build: build, zamenaForGroup: zamenaForGroup, groupDay: groupDay,
-    shortText: shortText, staleSince: staleSince, studyYear: studyYear, promote: promote, weekNumber: weekNumber, markNow: markNow, moscowNow: moscowNow, isoWeekday: isoWeekday,
+    shortText: shortText, roomNotice: roomNotice, staleSince: staleSince, studyYear: studyYear, promote: promote, weekNumber: weekNumber, markNow: markNow, moscowNow: moscowNow, isoWeekday: isoWeekday,
     addDays: addDays, humanDate: humanDate, lessonTime: lessonTime, CANCEL: CANCEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Agenda = api;
