@@ -81,14 +81,13 @@ class FakeRepo:
 def test_run_creates_issues_replies_and_acknowledges():
     updates = [
         {"update_id": 10, "message": msg("/start", mid=1, chat=1)},
-        {"update_id": 11, "message": msg("Ошибка в расписании 31-А в среду", mid=2, chat=2)},
-        {"update_id": 12, "message": msg("Пассивный доход, инвестиции t.me/xxx", mid=3, chat=3)},
+        {"update_id": 11, "message": msg("/report Ошибка в расписании 31-А в среду", mid=2, chat=2)},
+        {"update_id": 12, "message": msg("/report Пассивный доход, инвестиции t.me/xxx", mid=3, chat=3)},
         {"update_id": 13, "message": {"message_id": 4, "chat": {"id": 4, "type": "group"}, "text": "привет всем"}},
     ]
     bot, repo = FakeBot(updates), FakeRepo()
-    assert T.run(bot, repo, log=lambda *_: None) == 2
-    assert repo.issues == [("Telegram: Ошибка в расписании 31-А в среду", ["telegram"]),
-                           ("Telegram: Пассивный доход, инвестиции t.me/xxx", ["telegram", "возможно спам"])]
+    assert T.run(bot, repo, log=lambda *_: None) == 1
+    assert repo.issues == [("Telegram: Ошибка в расписании 31-А в среду", ["telegram"])]
     sent = [(p["chat_id"], p["text"]) for m, p in bot.calls if m == "sendMessage"]
     assert sent == [(1, T.GREETING), (2, T.THANKS)]  # спамеру не отвечаем, группы игнорируем
     for notice in (T.GREETING, T.THANKS):
@@ -103,8 +102,8 @@ def test_run_creates_issues_replies_and_acknowledges():
 
 def test_each_message_is_a_separate_appeal_without_chat_history():
     updates = [
-        {"update_id": 41, "message": msg("Ошибка в расписании", mid=1, chat=42)},
-        {"update_id": 42, "message": msg("Ну что?", mid=2, chat=42)},
+        {"update_id": 41, "message": msg("/report Ошибка в расписании", mid=1, chat=42)},
+        {"update_id": 42, "message": msg("/report Ну что?", mid=2, chat=42)},
     ]
     bot, repo = FakeBot(updates), FakeRepo()
     assert T.run(bot, repo, log=lambda *_: None) == 2
@@ -158,8 +157,8 @@ def test_failure_midway_acknowledges_only_processed():
             if "второе" in title:
                 raise RuntimeError("GitHub недоступен")
             return super().create_issue(title, body, labels, assignees)
-    updates = [{"update_id": 20, "message": msg("первое сообщение", chat=1)},
-               {"update_id": 21, "message": msg("второе сообщение", chat=2)}]
+    updates = [{"update_id": 20, "message": msg("/report первое сообщение", chat=1)},
+               {"update_id": 21, "message": msg("/report второе сообщение", chat=2)}]
     bot, repo = FakeBot(updates), Boom()
     try:
         T.run(bot, repo, log=lambda *_: None)
@@ -170,11 +169,11 @@ def test_failure_midway_acknowledges_only_processed():
 
 
 def test_real_messages_are_assigned_spam_is_not():
-    updates = [{"update_id": 30, "message": msg("ошибка у 41-Д", chat=1)},
-               {"update_id": 31, "message": msg("казино бонус", chat=2)}]
+    updates = [{"update_id": 30, "message": msg("/report ошибка у 41-Д", chat=1)},
+               {"update_id": 31, "message": msg("/report казино бонус", chat=2)}]
     bot, repo = FakeBot(updates), FakeRepo()
     T.run(bot, repo, log=lambda *_: None, assignee="owner")
-    assert repo.assignees == [["owner"], []]
+    assert repo.assignees == [["owner"]]
 
 
 def test_blocked_user_does_not_block_queue():
@@ -186,7 +185,7 @@ def test_blocked_user_does_not_block_queue():
                 if "offset" in k:
                     self.offset = k["offset"]
                     return []
-                return [{"update_id": 7, "message": {"chat": {"id": 1, "type": "private"}, "text": "у 11-А не та аудитория"}}]
+                return [{"update_id": 7, "message": {"chat": {"id": 1, "type": "private"}, "text": "/report у 11-А не та аудитория"}}]
             if method == "sendMessage":
                 raise RuntimeError("403 Forbidden: bot was blocked by the user")
     class Repo:
@@ -198,3 +197,15 @@ def test_blocked_user_does_not_block_queue():
     bot = Bot()
     assert T.run(bot, Repo(), log=lambda *_: None) == 1
     assert bot.offset == 8 and Repo.issues == 1
+
+def test_only_explicit_public_reports_are_published():
+    updates = [
+        {"update_id": 60, "message": msg("Личное обращение", chat=1)},
+        {"update_id": 61, "message": msg("/report звоните +7 912 345-67-89", chat=2)},
+        {"update_id": 62, "message": msg("/report ошибка в кабинете 2-18", chat=3)},
+    ]
+    bot, repo = FakeBot(updates), FakeRepo()
+    assert T.run(bot, repo, log=lambda *_: None) == 1
+    assert len(repo.issues) == 1
+    assert repo.issues[0][0] == "Telegram: ошибка в кабинете 2-18"
+    assert [p["text"] for m, p in bot.calls if m == "sendMessage"] == [T.PUBLIC_OPT_IN, T.PRIVATE_NOTICE, T.THANKS]
