@@ -1,0 +1,31 @@
+{
+ "date": "2026-12-07",
+ "source": "https://utgt-pgups.ru/index.php?option=com_content&view=article&id=58",
+ "fetched_at": "2026-12-05T14:11+03:00",
+ "first_seen": "2026-12-05T14:11+03:00",
+ "updated_at": null,
+ "prev_all_changes": null,
+ "images": [
+  {
+   "url": "https://utgt-pgups.ru/images/07-12-2026.png",
+   "file": "2026-12-07-1.png",
+   "sha1": "efbd61fc2a8b1a39b122d236ac2a7a168d68ce4e",
+   "table": [
+    11,
+    163,
+    613,
+    817,
+    625,
+    827
+   ]
+  }
+ ],
+ "title": "Понедельник. 7-я нелеля",
+ "po_raspisaniyu": false,
+ "ocr_ok": false,
+ "ocr_uncertain": true,
+ "ocr_group_doubt": false,
+ "week_doubt": false,
+ "groups_in_order": [],
+ "all_changes": {}
+}
