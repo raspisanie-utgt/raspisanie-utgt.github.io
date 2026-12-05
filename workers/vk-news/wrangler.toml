@@ -1,0 +1,15 @@
+name = "utgt-vk-news"
+main = "worker.mjs"
+account_id = "98fe8873114b103ea1ff75ba5a911376"
+compatibility_date = "2026-11-26"
+workers_dev = true
+preview_urls = false
+send_metrics = false
+
+[[durable_objects.bindings]]
+name = "NEWS"
+class_name = "NewsFeed"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NewsFeed"]
