@@ -478,7 +478,7 @@
   function drawNet() {
     var b = $("netBtn"), st = state.data.status.checked_at, kind, text;
     var saved = st ? " (данные от " + st.slice(8, 10) + "." + st.slice(5, 7) + " " + st.slice(11, 16) + ")" : "";
-    if (state.net === "off" && !navigator.onLine) { kind = "off"; text = "Устройство сообщает об отсутствии сети" + saved; }
+    if (!navigator.onLine && (state.net === "off" || state.net === "check" || !state.net)) { kind = "off"; text = "Устройство сообщает об отсутствии сети" + saved; }
     else if (state.net === "check") { kind = "slow"; text = "Не удалось проверить связь с сайтом — данные могут быть сохранёнными" + saved; }
     else if (state.savedHit) { kind = "slow"; text = "Медленный интернет — показано сохранённое" + saved; }
     else if (state.net === "slow") { kind = "slow"; text = "Медленный интернет" + (state.loadedAt ? " — данные обновлены в " + state.loadedAt : ""); }
@@ -1690,14 +1690,14 @@
           setNet(Date.now() - t0 > 1500 ? "slow" : "full");
           if (state.savedHit && Date.now() - loaded > 15000) refresh();
         })
-        .catch(function () { setNet("check"); })
+        .catch(function () { setNet(navigator.onLine ? "check" : "off"); })
         .then(function () { clearTimeout(stop); probing = false; });
     }
     setTimeout(probe, 3000);
     setInterval(probe, 15000);
     document.addEventListener("visibilitychange", probe);
     window.addEventListener("online", probe);
-    window.addEventListener("offline", function () { setNet("check"); probe(); });
+    window.addEventListener("offline", function () { setNet("off"); probe(); });
     function tick() {
       var now = A.moscowNow();
       if (now.time === shown) return;
@@ -1782,6 +1782,7 @@
     star.setAttribute("aria-label", label);
     star.title = label;
     back.hidden = !home || mine;
+    back.setAttribute("aria-label", home ? "Моя группа " + home : "Моя группа");
     back.innerHTML = home ? '★ Моя группа <span class="my-group-number">' + esc(home) + '</span>' : "";
   }
   $("myGroupStar").addEventListener("click", function () {

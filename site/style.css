@@ -328,6 +328,7 @@ h1::first-letter { text-transform: uppercase; }
 .foot { margin-top: 28px; color: var(--muted); font-size: 13px; }
 .foot .contact { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text); }
 .foot .contact a { font-weight: 600; white-space: nowrap; }
+.foot .contact #mail { white-space: normal; overflow-wrap: anywhere; }
 
 /* Анимации: карточки мягко «всплывают» по очереди при открытии и смене вкладки
    (при ежеминутном обновлении — без анимации) */
