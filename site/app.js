@@ -65,7 +65,8 @@
   }
   // Кабинет на уточнении: «?» — неизвестен, «2-?» — известен только корпус
   // (в узкой колонке — коротко «ауд. ?», полностью «Кабинет на уточнении» — при нажатии на пару)
-  function roomLabel(r) { return /-\?$/.test(r) ? "корп. " + r.charAt(0) : r; }
+  function canonicalRoom(r) { return ((state.data.rooms || {}).aliases || {})[String(r).trim().toLowerCase()] || r; }
+  function roomLabel(r) { r = canonicalRoom(r); return /-\?$/.test(r) ? "корп. " + r.charAt(0) : r; }
   function roomsHTML(room) {
     if (!room) return "";
     var parts = String(room).split(" / ").map(roomLabel);
@@ -76,6 +77,7 @@
   function roomPlaces(room) {
     var R = (state.data.rooms || {}).rooms || {};
     return String(room || "").split(" / ").filter(Boolean).map(function (r) {
+      r = canonicalRoom(r);
       if (r === "?") return "Кабинет на уточнении";
       if (/-\?$/.test(r)) return "Корпус " + r.charAt(0) + ", кабинет на уточнении";
       return R[r] ? "Ауд. " + r + ": " + R[r] : "";
@@ -819,6 +821,7 @@
   function placeText(room) {
     if (!room) return "кабинет не указан";
     return String(room).split(" / ").map(function (r) {
+      r = canonicalRoom(r);
       if (r === "?") return "кабинет на уточнении";
       var f = ((state.data.rooms || {}).rooms || {})[r];
       return "ауд. " + r + (f ? " (" + f + ")" : "");
