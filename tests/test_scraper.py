@@ -412,3 +412,13 @@ def test_independent_reading_keeps_thick_rules_out_of_large_rows():
         assert not actual['uncertain']
         for field in ('group', 'lessons', 'time', 'subject', 'room'):
             assert actual[field] == reference[field]
+
+
+def test_manual_title_clears_obsolete_ocr_week_warning(tmp_path):
+    meta = {"date": "2026-12-07", "images": [{"sha1": "same-photo"}],
+            "title": "Понедельник, 7-я неделя", "week_doubt": True}
+    correction = {"days": {meta["date"]: {"images": ["same-photo"],
+                  "title": "Понедельник, 2-я неделя", "all_changes": {}}}}
+    scraper.apply_manual(meta, correction, tmp_path / "notices.txt")
+    assert meta["title"] == "Понедельник, 2-я неделя"
+    assert meta["week_doubt"] is False
