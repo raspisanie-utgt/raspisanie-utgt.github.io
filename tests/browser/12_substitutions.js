@@ -61,7 +61,9 @@ const previousDate = previous.toISOString().slice(0, 10);
           await page.clock.setFixedTime(new Date(previous.getTime() + ms));
           const response = page.waitForResponse(expectedRequest, { timeout: 5000 });
           await tomorrow.click();
-          await (await response).finished();
+          // The app may cancel an HTTP-error response without reading its body.
+          // Waiting for response.finished() can then hang indefinitely in Playwright.
+          await response;
           await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         }
         const indexResponse = response => response.url().endsWith('/data/zameny/index.json');

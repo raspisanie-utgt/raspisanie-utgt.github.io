@@ -742,6 +742,7 @@ def apply_manual(meta, popravki=None, notices=ROOT / "data" / "notices.txt"):
         return meta
     meta.update(all_changes=p["all_changes"], title=p.get("title") or meta.get("title", ""), ocr_ok=True, ocr_uncertain=False,
                 ocr_group_doubt=False, groups_in_order=sorted(p["all_changes"]), checked_by_hand=p.get("note") or True)
+    meta["week_doubt"] = week_doubt(meta["date"], meta["title"])
     meta.pop("manual_outdated", None)
     return meta
 
