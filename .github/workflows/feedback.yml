@@ -5,6 +5,7 @@ on:
     # каждые 15 минут (GitHub может запускать с задержкой)
     - cron: "*/15 * * * *"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   issues: write
