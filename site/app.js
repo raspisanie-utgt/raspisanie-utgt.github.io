@@ -1010,7 +1010,9 @@
       html = "<strong>Расписание этого семестра закончилось " + C.dayMonth(state.data.validTo) + "</strong>Нового расписания " +
         "на сайте пока нет — смотрите на сайте техникума.";
     }
-    showBanner(cls, html, !!(ag.expired || staleNote || upd || (z && (z.load_failed || !z.ocr_ok || z.ocr_uncertain))));
+    if (ag.manual_conflicts && ag.manual_conflicts.length) { cls = "warn"; html += '<span class="also">Ручное исправление требует повторной проверки; показаны исходные данные.</span>'; }
+    else if (ag.items.some(function(it){return it.manual;}) || ag.cancelled.some(function(it){return it.manual;})) { cls = "warn"; html += '<span class="also">Есть ручные исправления расписания.</span>'; }
+    showBanner(cls, html, !!(ag.expired || staleNote || upd || (ag.manual_conflicts && ag.manual_conflicts.length) || (z && (z.load_failed || !z.ocr_ok || z.ocr_uncertain))));
     $("infoBtn").classList.toggle("upd", !!upd);
     drawBase(ag, z, date, schedule);
 
@@ -1025,7 +1027,7 @@
     var c = $("cancelled");
     c.hidden = !ag.cancelled.length;
     c.innerHTML = ag.cancelled.length ? "Отменено: " + ag.cancelled.map(function (x) {
-      return "<s>" + esc(x.subject) + "</s> (" + x.startText + "–" + x.endText + ")";
+      return "<s>" + esc(x.subject) + "</s> (" + x.startText + "–" + x.endText + ")" + (x.manual ? " · " + (x.moved ? "перенесено вручную" : "отменено вручную") : "");
     }).join(", ") : "";
     $("unverified").hidden = !!schedule.verified;
     $("lessonHint").hidden = !ag.items.length;
@@ -1143,6 +1145,7 @@
       var tags = "";
       if (it.state === "now") tags += '<span class="tag state">идёт · ещё ' + C.minutesText(it.end - now.minutes) + "</span>";
       if (it.maybeCancel) tags += '<span class="tag">возможно, отменена — сверьтесь с картинкой</span>';
+      else if (it.manual) tags += '<span class="tag">исправлено вручную</span>';
       else if (it.changed) tags += '<span class="tag">замена</span>';
       if (it.event) tags += '<span class="tag">' + (it.event.dress === "yes" ? "парадная форма" : "без парадной формы") + "</span>";
       if (it.uncertain && !it.maybeCancel) tags += '<span class="tag" title="распознано неуверенно">?</span>';
