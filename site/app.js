@@ -65,7 +65,12 @@
   }
   // Кабинет на уточнении: «?» — неизвестен, «2-?» — известен только корпус
   // (в узкой колонке — коротко «ауд. ?», полностью «Кабинет на уточнении» — при нажатии на пару)
-  function canonicalRoom(r) { return ((state.data.rooms || {}).aliases || {})[String(r).trim().toLowerCase()] || r; }
+  function canonicalRoom(r) {
+    var key = String(r).trim().toLowerCase();
+    // Явно неизвестное место мероприятия — не номер аудитории и не признак дистанта.
+    if (key === "место уточнить") return "?";
+    return ((state.data.rooms || {}).aliases || {})[key] || r;
+  }
   function roomLabel(r) { r = canonicalRoom(r); return /-\?$/.test(r) ? "корп. " + r.charAt(0) : r; }
   function roomsHTML(room) {
     if (!room) return "";
