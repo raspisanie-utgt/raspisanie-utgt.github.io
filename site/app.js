@@ -581,6 +581,8 @@
   }
 
   function teacherInfo(teacher, it) {
+    // Мероприятие не является учебным предметом; преподаватель может быть не указан.
+    if (it && /^\s*мероприятие(?:\s|\(|$)/i.test(String(it.subject || ""))) return "";
     if (!teacher) return it && /Разговоры о важном/i.test(it.subject) ? "Ведёт куратор группы."
       : "Преподаватель неизвестен — этого предмета нет в расписании группы.";
     return "<strong>" + esc(shortTeacher(teacher)) + "</strong>" + (it && it.curator ? "Куратор группы" : "");
