@@ -108,7 +108,8 @@ def merge_admin_events(data_dir):
     source = data_dir / "events.json"
     if not source.exists():
         return
-    events = json.loads(source.read_text(encoding="utf-8"))["events"]
+    registry = json.loads(source.read_text(encoding="utf-8"))
+    events = registry["events"]
     group_index = json.loads((data_dir / "groups" / "index.json").read_text(encoding="utf-8"))
     groups = {g["group"] for g in group_index["groups"]}
     bells = json.loads((data_dir / "bells.json").read_text(encoding="utf-8"))
@@ -191,6 +192,41 @@ def merge_admin_events(data_dir):
         seen.add(eid)
         order["po_raspisaniyu"] = False
         order["groups_in_order"] = list(dict.fromkeys((order.get("groups_in_order") or []) + targets))
+        order_path.write_text(json.dumps(order, ensure_ascii=False), encoding="utf-8")
+        days.add(day)
+    # Ручные исправления базовых пар и замен передаются общей Agenda.
+    # Хэш исходной картинки и точный снимок пары проверяются самой Agenda.
+    for patch in registry.get("corrections", []):
+        try:
+            if patch.get("active") is not True:
+                continue
+            day = patch["date"]
+            if dt.date.fromisoformat(day).isoformat() != day:
+                raise ValueError("Неверная дата")
+            group = patch["group"]
+            if group not in groups or not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", patch["id"]):
+                raise ValueError("Неверная группа или ID")
+            if patch["action"] not in ("room", "subject", "cancel", "move") or not isinstance(patch["before"], str):
+                raise ValueError("Неверная правка")
+            if not isinstance(patch["lessons"], list) or not patch["lessons"] or len(patch["lessons"]) > 2:
+                raise ValueError("Неверные уроки")
+            if not isinstance(patch["sourceImages"], list):
+                raise ValueError("Нет версии источника")
+            if len(json.dumps(patch, ensure_ascii=False)) > 4000:
+                raise ValueError("Слишком длинная правка")
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            print("Пропущена некорректная ручная правка:", type(exc).__name__)
+            continue
+        order_path = folder / (day + ".json")
+        if order_path.exists():
+            order = json.loads(order_path.read_text(encoding="utf-8"))
+        else:
+            order = {"date": day, "title": "", "images": [], "po_raspisaniyu": False,
+                     "ocr_ok": True, "ocr_uncertain": False, "all_changes": {}, "groups_in_order": []}
+        if not isinstance(order.get("all_changes"), dict):
+            print("Пропущена ручная правка: неверный формат распоряжения")
+            continue
+        order.setdefault("manual_corrections", {}).setdefault(group, []).append(patch)
         order_path.write_text(json.dumps(order, ensure_ascii=False), encoding="utf-8")
         days.add(day)
     index["days"] = sorted(days)
