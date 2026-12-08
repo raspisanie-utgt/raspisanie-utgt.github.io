@@ -100,8 +100,8 @@
       if (!c.lessons.length) {
         if (c.time && c.subject !== CANCEL) {
           var t = toMin(c.time);
-          extra.push({ lessons: [], start: t, end: t + 45, subject: c.subject, teacher: "", room: c.room,
-            changed: true, uncertain: c.uncertain, roomUnspecified: !String(c.room || "").trim() });
+          extra.push({ lessons: [], start: t, end: c.event ? toMin(c.event.end) : t + 45, subject: c.subject, teacher: "", room: c.room,
+            changed: true, uncertain: c.uncertain, event: c.event || null, roomUnspecified: !String(c.room || "").trim() });
         }
         return;
       }
@@ -113,7 +113,7 @@
         } else if (c.subject === CANCEL) {
           if (old) cancelled.push({ n: n, subject: old.subject, teacher: old.teacher, room: old.room });
           delete byLesson[n];
-        } else if (old && part(old.subject, c.subject) >= 0) {
+        } else if (!c.event && old && part(old.subject, c.subject) >= 0) {
           // пара у двух языковых подгрупп («английский / немецкий»), замена — у одной: меняем только её часть,
           // вторая подгруппа остаётся со своей парой, преподавателем и кабинетом
           var k = part(old.subject, c.subject), sp = old.subject.split(" / "), tp = String(old.teacher || "").split(" / "),
@@ -128,8 +128,9 @@
           var same = old && old.subject === c.subject;
           byLesson[n] = {
             subject: c.subject,
-            teacher: same ? old.teacher : "",
-            room: c.room || (same ? old.room : ""),
+            teacher: same && !c.event ? old.teacher : "",
+            room: c.room || (same && !c.event ? old.room : ""),
+            event: c.event || null,
             block: "z" + i,
             changed: !(same && (!c.room || c.room === old.room)),
             roomUnspecified: !String(c.room || "").trim(),
@@ -154,10 +155,14 @@
       }
       items.push({ lessons: [n], start: t.start, end: t.end, subject: l.subject, teacher: l.teacher,
         room: l.room, block: l.block, changed: l.changed, was: l.was || null, uncertain: !!l.uncertain,
-        maybeCancel: !!l.maybeCancel });
+        maybeCancel: !!l.maybeCancel, event: l.event || null });
       if (l.roomUnspecified) items[items.length - 1].roomUnspecified = true;
     });
-    items = items.concat(extra).sort(function (a, b) { return a.start - b.start; });
+    items = items.concat(extra);
+    items.forEach(function (it) {
+      if (it.event) { it.start = toMin(it.event.start); it.end = toMin(it.event.end); }
+    });
+    items.sort(function (a, b) { return a.start - b.start; });
     items.forEach(function (it) {
       it.startText = fromMin(it.start);
       it.endText = fromMin(it.end);
@@ -262,7 +267,9 @@
 
   // Коротко, одной строкой (ответ бота «какие пары»): «Химия, Физика (возможно, отменена).» и пометки
   function roomNotice(it) {
-    return it.roomUnspecified ? "В распоряжении кабинет не указан — возможен дистант. Уточните у преподавателя." : "";
+    if (!it.roomUnspecified) return "";
+    if (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject)) return "Место мероприятия не указано — уточните у организатора.";
+    return "В распоряжении кабинет не указан — возможен дистант. Уточните у преподавателя.";
   }
 
   function shortText(ag, z) {
@@ -270,8 +277,10 @@
     var parts = [];
     ag.items.forEach(function (it) {
       if (/Разговоры о важном/i.test(it.subject)) return;
-      var s = it.subject + (it.maybeCancel ? " (возможно, отменена)" : "") +
-        (roomNotice(it) ? " (кабинет не указан — возможен дистант, уточните у преподавателя)" : "");
+      var s = it.event ? it.subject + (it.event.name ? ": " + it.event.name : "") + " (" + it.startText + "–" + it.endText + ", " +
+        (it.event.dress === "yes" ? "парадная форма обязательна" : "парадная форма не требуется") + (it.room ? ", " + it.room : "") + ")" : it.subject;
+      s += (it.maybeCancel ? " (возможно, отменена)" : "") +
+        (roomNotice(it) ? " (" + (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject) ? roomNotice(it) : "кабинет не указан — возможен дистант, уточните у преподавателя") + ")" : "");
       if (parts.indexOf(s) < 0) parts.push(s);
     });
     if (!parts.length) return "пар нет" + (ag.off ? " — " + ag.off.reason : ag.weekday === 7 ? " — воскресенье" : "") + ".";
