@@ -101,6 +101,102 @@ def write_history(out_dir):
         shutil.copytree(img, out_dir / "img", dirs_exist_ok=True)
 
 
+def merge_admin_events(data_dir):
+    """Накладывает подтверждённые мероприятия только на публикуемую копию расписания.
+    OCR, оригиналы и постоянный архив распоряжений не изменяются.
+    """
+    source = data_dir / "events.json"
+    if not source.exists():
+        return
+    events = json.loads(source.read_text(encoding="utf-8"))["events"]
+    group_index = json.loads((data_dir / "groups" / "index.json").read_text(encoding="utf-8"))
+    groups = {g["group"] for g in group_index["groups"]}
+    bells = json.loads((data_dir / "bells.json").read_text(encoding="utf-8"))
+    folder = data_dir / "zameny"
+    index_path = folder / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    days = set(index["days"])
+    used = {}
+    seen = set()
+
+    def minutes(value):
+        if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+            raise ValueError("Неверное время мероприятия")
+        h, m = map(int, value.split(":"))
+        return h * 60 + m
+
+    for event in events:
+        try:
+            day = event["date"]
+            date = dt.date.fromisoformat(day)
+            if date.isoformat() != day:
+                raise ValueError("Неверная дата")
+            eid = event["id"]
+            if not isinstance(eid, str) or not re.fullmatch(r"[a-zA-Z0-9-]{1,80}", eid) or eid in seen:
+                raise ValueError("Неверный или повторный ID")
+            targets = event["groups"]
+            if not isinstance(targets, list) or not targets or len(set(targets)) != len(targets):
+                raise ValueError("Неверный список групп")
+            if not set(targets).issubset(groups):
+                # Сохраняем старые записи при смене учебного года, но не публикуем для чужих групп.
+                raise ValueError("Группа отсутствует в текущем расписании")
+            start, end = minutes(event["start"]), minutes(event["end"])
+            if end <= start or event["dress"] not in ("yes", "no"):
+                raise ValueError("Неверный интервал или форма")
+            pair = event["replace_pair"]
+            if pair is not None and (type(pair) is not int or pair not in range(1, 6)):
+                raise ValueError("Неверный номер пары")
+            if pair is not None:
+                day_bells = bells["monday" if date.weekday() == 0 else "other_days"]["pairs"][str(pair)]
+                if start < minutes(day_bells[0]) or end > minutes(day_bells[1]):
+                    raise ValueError("Мероприятие выходит за границы заменяемой пары")
+            for key, limit in (("name", 100), ("room", 100), ("details", 1200)):
+                value = event.get(key, "")
+                if not isinstance(value, str) or len(value) > limit or any(ord(c) < 32 and c != "\n" for c in value):
+                    raise ValueError("Неверное текстовое поле")
+            for g in targets:
+                if any((start < old_end and end > old_start) or
+                       (pair is not None and pair == old_pair)
+                       for old_start, old_end, old_pair in used.get((day, g), [])):
+                    raise ValueError("Пересечение мероприятий")
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            print("Пропущено некорректное мероприятие:", type(exc).__name__)
+            continue
+
+        order_path = folder / (day + ".json")
+        if order_path.exists():
+            order = json.loads(order_path.read_text(encoding="utf-8"))
+        else:
+            order = {"date": day, "title": "", "images": [], "po_raspisaniyu": False,
+                     "ocr_ok": True, "ocr_uncertain": False, "all_changes": {}, "groups_in_order": []}
+        all_changes = order.setdefault("all_changes", {})
+        if not isinstance(all_changes, dict):
+            # Не заменяем повреждённое распоряжение пустым.
+            print("Пропущено мероприятие: неверный формат распоряжения")
+            continue
+        metadata = {k: event.get(k, "") for k in ("id", "name", "dress", "details", "start", "end")}
+        row = {"lessons": [pair * 2 - 1, pair * 2] if pair is not None else [],
+               "time": None if pair is not None else event["start"],
+               "subject": "Мероприятие", "room": event.get("room", ""),
+               "uncertain": False, "event": metadata}
+        for g in targets:
+            rows = all_changes.setdefault(g, [])
+            if pair is not None:
+                # Убираем только дубликат мероприятия, указанного временем в исходном распоряжении.
+                rows[:] = [r for r in rows if not (
+                    not r.get("lessons") and r.get("time") == event["start"] and
+                    str(r.get("subject", "")).lower().startswith("мероприятие"))]
+            rows.append(row.copy())
+            used.setdefault((day, g), []).append((start, end, pair))
+        seen.add(eid)
+        order["po_raspisaniyu"] = False
+        order["groups_in_order"] = list(dict.fromkeys((order.get("groups_in_order") or []) + targets))
+        order_path.write_text(json.dumps(order, ensure_ascii=False), encoding="utf-8")
+        days.add(day)
+    index["days"] = sorted(days)
+    index_path.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
+
+
 def build(out=ROOT / "_site", scrape_ok=True):
     if out.exists():
         shutil.rmtree(out)
@@ -113,6 +209,7 @@ def build(out=ROOT / "_site", scrape_ok=True):
     zameny.mkdir(exist_ok=True)
     if not (zameny / "index.json").exists():
         (zameny / "index.json").write_text('{"days": []}', encoding="utf-8")
+    merge_admin_events(out / "data")
     write_history(out / "data" / "history")
     minify_json(out / "data")
     webp_images(out / "data" / "zameny")
