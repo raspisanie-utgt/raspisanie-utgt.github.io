@@ -127,7 +127,7 @@ test("заголовок распоряжения с сомнительной н
 test("общее с ботом домашки: groupDay и shortText", () => {
   const z = A.zamenaForGroup({ all_changes: { "11-А": [{ lessons: [1, 2], time: null, subject: "Отменить", room: "", uncertain: true }] }, ocr_ok: true }, "11-А");
   const ag = A.groupDay("2026-10-26", schedule, bells, z, null, "2027-01-11");
-  assert.strictEqual(A.shortText(ag, z), "Информатика (возможно, отменена), Математика, География. Замены распознаны неуверенно — сверьтесь с картинкой на сайте.");
+  assert.strictEqual(A.shortText(ag, z), "Актуальные замены не подтверждены. Предварительный список (может быть неполным): Информатика (возможно, отменена), Математика, География. Замены распознаны неуверенно — сверьтесь с картинкой на сайте: https://raspisanie-utgt.github.io/");
   const holiday = A.groupDay("2026-11-04", schedule, bells, null, { kind: "holiday", reason: "День народного единства" }, "2027-01-11");
   assert.strictEqual(A.shortText(holiday, null), "пар нет — День народного единства.");
   const after = A.groupDay("2027-01-12", schedule, bells, null, null, "2027-01-11");
@@ -166,4 +166,23 @@ test("новый учебный год: группа переходит на с�
   assert.strictEqual(A.promote("41-С", 1), null);  // выпуск
   assert.strictEqual(A.promote("11-Д", 2), "31-Д");
   assert.strictEqual(A.promote("21-Л", 0), "21-Л");
+});
+
+
+test("сбой OCR: предварительный список, а не подтверждённое расписание", () => {
+  const z = A.zamenaForGroup({ocr_ok:false, all_changes:{}}, "11-А");
+  const ag = A.groupDay("2026-10-26", schedule, bells, z, null, "2027-01-11");
+  const answer = A.shortText(ag, z);
+  assert.ok(answer.startsWith("Актуальные замены не подтверждены. Предварительный список"));
+  assert.ok(answer.includes("Математика"));
+  assert.ok(answer.includes("https://raspisanie-utgt.github.io/"));
+  for (const bad of [z, {load_failed:true}, {ocr_ok:true, ocr_uncertain:true}]) {
+    const empty = A.shortText({items:[], weekday:4}, bad);
+    assert.ok(empty.startsWith("Актуальные замены не подтверждены."));
+    assert.ok(empty.includes("не подтверждает отмену пар"));
+  }
+  const verified = A.zamenaForGroup({ocr_ok:true, all_changes:{"11-А":[{lessons:[7,8], subject:"Иностранный язык (немецкий)", room:"1-14", uncertain:false}]}}, "11-А");
+  const confirmed = A.shortText(A.groupDay("2026-12-10", schedule, bells, verified, null, "2027-01-11"), verified);
+  assert.ok(confirmed.includes("немецкий"));
+  assert.ok(!confirmed.includes("Предварительный список"));
 });

@@ -60,7 +60,7 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
       ok((await st()).includes('slow'), T + 'значок не показал медленный интернет');
       await p.unroute('**/health.json?net=*'); await p.route('**/health.json?net=*', (r) => r.abort());
       await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(800);
-      ok((await st()).includes('off'), T + 'значок не показал «нет интернета»');
+      ok((await st()).includes('slow') && /Не удалось проверить связь с сайтом/.test(await p.locator('#netBtn').getAttribute('aria-label')), T + 'недоступность сервера не обозначена отдельно от отсутствия сети');
       await p.click('#netBtn'); await p.waitForTimeout(400);
       ok(await p.isVisible('#netTip'), T + 'пояснение к значку не появилось');
       await p.waitForTimeout(5300); ok(!(await p.isVisible('#netTip')), T + 'пояснение к значку не пропало само');

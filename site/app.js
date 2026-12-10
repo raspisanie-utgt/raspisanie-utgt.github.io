@@ -65,7 +65,8 @@
   }
   // Кабинет на уточнении: «?» — неизвестен, «2-?» — известен только корпус
   // (в узкой колонке — коротко «ауд. ?», полностью «Кабинет на уточнении» — при нажатии на пару)
-  function roomLabel(r) { return /-\?$/.test(r) ? "корп. " + r.charAt(0) : r; }
+  function canonicalRoom(r) { return ((state.data.rooms || {}).aliases || {})[String(r).trim().toLowerCase()] || r; }
+  function roomLabel(r) { r = canonicalRoom(r); return /-\?$/.test(r) ? "корп. " + r.charAt(0) : r; }
   function roomsHTML(room) {
     if (!room) return "";
     var parts = String(room).split(" / ").map(roomLabel);
@@ -76,6 +77,7 @@
   function roomPlaces(room) {
     var R = (state.data.rooms || {}).rooms || {};
     return String(room || "").split(" / ").filter(Boolean).map(function (r) {
+      r = canonicalRoom(r);
       if (r === "?") return "Кабинет на уточнении";
       if (/-\?$/.test(r)) return "Корпус " + r.charAt(0) + ", кабинет на уточнении";
       return R[r] ? "Ауд. " + r + ": " + R[r] : "";
@@ -423,7 +425,7 @@
         var body = ag.items.length ? ag.items.map(function (it) {
           var who = shortTeacher(it.teacher);
           return '<li class="' + (it.changed ? "changed" : "") + '"><span class="t">' + it.startText + "</span>" +
-            '<span class="s">' + esc(nice(it.subject)) + (it.changed ? ' <span class="tag">замена</span>' : "") + "</span>" +
+            '<span class="s">' + esc(nice(it.subject)) + (A.roomNotice(it) ? " ⚠️ " + esc(A.roomNotice(it)) : "") + (it.changed ? ' <span class="tag">замена</span>' : "") + "</span>" +
             '<span class="r">' + esc(String(it.room || "").split(" / ").map(roomLabel).join(" / ")) + "</span>" +
             detHTML(it, [nice(it.subject) !== it.subject ? it.subject : "", who, it.was ? "Было по расписанию: " + nice(it.was) : ""].concat(roomPlaces(it.room))) + "</li>";
         }).join("") : '<li class="none">' + (ag.off ? esc(ag.off.reason) : "Занятий нет") + "</li>";
@@ -478,7 +480,7 @@
   function drawNet() {
     var b = $("netBtn"), st = state.data.status.checked_at, kind, text;
     var saved = st ? " (данные от " + st.slice(8, 10) + "." + st.slice(5, 7) + " " + st.slice(11, 16) + ")" : "";
-    if (state.net === "off" && !navigator.onLine) { kind = "off"; text = "Устройство сообщает об отсутствии сети" + saved; }
+    if (!navigator.onLine && (state.net === "off" || state.net === "check" || !state.net)) { kind = "off"; text = "Устройство сообщает об отсутствии сети" + saved; }
     else if (state.net === "check") { kind = "slow"; text = "Не удалось проверить связь с сайтом — данные могут быть сохранёнными" + saved; }
     else if (state.savedHit) { kind = "slow"; text = "Медленный интернет — показано сохранённое" + saved; }
     else if (state.net === "slow") { kind = "slow"; text = "Медленный интернет" + (state.loadedAt ? " — данные обновлены в " + state.loadedAt : ""); }
@@ -579,6 +581,8 @@
   }
 
   function teacherInfo(teacher, it) {
+    // Мероприятие не является учебным предметом; преподаватель может быть не указан.
+    if (it && (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(String(it.subject || "")))) return "";
     if (!teacher) return it && /Разговоры о важном/i.test(it.subject) ? "Ведёт куратор группы."
       : "Преподаватель неизвестен — этого предмета нет в расписании группы.";
     return "<strong>" + esc(shortTeacher(teacher)) + "</strong>" + (it && it.curator ? "Куратор группы" : "");
@@ -819,6 +823,7 @@
   function placeText(room) {
     if (!room) return "кабинет не указан";
     return String(room).split(" / ").map(function (r) {
+      r = canonicalRoom(r);
       if (r === "?") return "кабинет на уточнении";
       var f = ((state.data.rooms || {}).rooms || {})[r];
       return "ауд. " + r + (f ? " (" + f + ")" : "");
@@ -1005,7 +1010,9 @@
       html = "<strong>Расписание этого семестра закончилось " + C.dayMonth(state.data.validTo) + "</strong>Нового расписания " +
         "на сайте пока нет — смотрите на сайте техникума.";
     }
-    showBanner(cls, html, !!(ag.expired || staleNote || upd || (z && (z.load_failed || !z.ocr_ok || z.ocr_uncertain))));
+    if (ag.manual_conflicts && ag.manual_conflicts.length) { cls = "warn"; html += '<span class="also">Ручное исправление требует повторной проверки; показаны исходные данные.</span>'; }
+    else if (ag.items.some(function(it){return it.manual;}) || ag.cancelled.some(function(it){return it.manual;})) { cls = "warn"; html += '<span class="also">Есть ручные исправления расписания.</span>'; }
+    showBanner(cls, html, !!(ag.expired || staleNote || upd || (ag.manual_conflicts && ag.manual_conflicts.length) || (z && (z.load_failed || !z.ocr_ok || z.ocr_uncertain))));
     $("infoBtn").classList.toggle("upd", !!upd);
     drawBase(ag, z, date, schedule);
 
@@ -1020,7 +1027,7 @@
     var c = $("cancelled");
     c.hidden = !ag.cancelled.length;
     c.innerHTML = ag.cancelled.length ? "Отменено: " + ag.cancelled.map(function (x) {
-      return "<s>" + esc(x.subject) + "</s> (" + x.startText + "–" + x.endText + ")";
+      return "<s>" + esc(x.subject) + "</s> (" + x.startText + "–" + x.endText + ")" + (x.manual ? " · " + (x.moved ? "перенесено вручную" : "отменено вручную") : "");
     }).join(", ") : "";
     $("unverified").hidden = !!schedule.verified;
     $("lessonHint").hidden = !ag.items.length;
@@ -1138,10 +1145,12 @@
       var tags = "";
       if (it.state === "now") tags += '<span class="tag state">идёт · ещё ' + C.minutesText(it.end - now.minutes) + "</span>";
       if (it.maybeCancel) tags += '<span class="tag">возможно, отменена — сверьтесь с картинкой</span>';
+      else if (it.manual) tags += '<span class="tag">исправлено вручную</span>';
       else if (it.changed) tags += '<span class="tag">замена</span>';
+      if (it.event) tags += '<span class="tag">' + (it.event.dress === "yes" ? "парадная форма" : "без парадной формы") + "</span>";
       if (it.uncertain && !it.maybeCancel) tags += '<span class="tag" title="распознано неуверенно">?</span>';
       var who = [shortTeacher(it.teacher), it.was ? "вместо: " + it.was : ""].filter(Boolean).join(" · ");
-      var key = it.startText + " " + it.subject;
+      var key = it.startText + " " + it.subject + (it.event ? " " + it.event.id : "");
       var fix = updRow(upd, it), wasLine = "";
       if (fix) {
         tags += '<span class="tag upd">исправлено в ' + upd.at + "</span>";
@@ -1151,10 +1160,11 @@
         (state.open[key] ? " open" : "") + '" style="--i:' + idx + '" data-key="' + esc(key) + '" tabindex="0" role="button" aria-expanded="' +
         !!state.open[key] + '">' +
         '<div class="time">' + it.startText + "<small>" + it.endText + "</small></div>" +
-        '<div><div class="subj">' + subjectsHTML(it.subject) + tags + "</div>" +
+        '<div><div class="subj">' + (it.event ? esc(it.subject + (it.event.name ? ": " + it.event.name : "")) : subjectsHTML(it.subject)) + tags + "</div>" +
         '<div class="who">' + [esc(who), n ? '<span class="nw">' + n + "</span>" : ""].filter(Boolean).join(" · ") + "</div>" + wasLine + "</div>" +
-        '<div class="room">' + roomsHTML(it.room) + "</div>" +
-        '<div class="full"><div><div class="in">' + fullSubject(it.subject) + teacherInfo(it.teacher, it) +
+        '<div class="room">' + roomsHTML(it.roomUnspecified ? '' : it.room) + "</div>" +
+        (A.roomNotice(it) ? '<div class="who" style="grid-column:1/-1">⚠️ ' + esc(A.roomNotice(it)) + '</div>' : '') +
+        '<div class="full"><div><div class="in">' + (it.event ? '<strong>' + esc(it.event.dress === "yes" ? "Парадная форма обязательна" : "Парадная форма не требуется") + '</strong>' + (it.event.details ? '<small class="place" style="white-space:pre-wrap">' + esc(it.event.details) + '</small>' : "") : fullSubject(it.subject) + teacherInfo(it.teacher, it)) +
           (roomPlaces(it.room).length ? '<small class="place">' + roomPlaces(it.room).map(esc).join("<br>") + "</small>" : "") +
           "</div></div></div>" +
         (it.state === "now" ? timerHTML(it, now) : "") + "</article>";
@@ -1690,14 +1700,14 @@
           setNet(Date.now() - t0 > 1500 ? "slow" : "full");
           if (state.savedHit && Date.now() - loaded > 15000) refresh();
         })
-        .catch(function () { setNet("check"); })
+        .catch(function () { setNet(navigator.onLine ? "check" : "off"); })
         .then(function () { clearTimeout(stop); probing = false; });
     }
     setTimeout(probe, 3000);
     setInterval(probe, 15000);
     document.addEventListener("visibilitychange", probe);
     window.addEventListener("online", probe);
-    window.addEventListener("offline", function () { setNet("check"); probe(); });
+    window.addEventListener("offline", function () { setNet("off"); probe(); });
     function tick() {
       var now = A.moscowNow();
       if (now.time === shown) return;
@@ -1782,6 +1792,7 @@
     star.setAttribute("aria-label", label);
     star.title = label;
     back.hidden = !home || mine;
+    back.setAttribute("aria-label", home ? "Моя группа " + home : "Моя группа");
     back.innerHTML = home ? '★ Моя группа <span class="my-group-number">' + esc(home) + '</span>' : "";
   }
   $("myGroupStar").addEventListener("click", function () {

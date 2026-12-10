@@ -44,7 +44,7 @@ const previousDate = previous.toISOString().slice(0, 10);
         await page.goto(URL + '?group=' + encodeURIComponent(group));
         await page.locator('#list .lesson, #list .empty').first().waitFor();
         const tomorrow = page.locator('.tabs button[data-day="' + targetOffset + '"]:visible').first();
-        const photo = page.locator('#imageList a[href="data/zameny/' + order.images[0].file + '"]');
+        const photo = page.locator('#imageList a:is(.crop,.whole)[href="data/zameny/' + order.images[0].file + '"]');
         assert.equal(await photo.count(), 0);
         published = true;
         await tomorrow.click();
@@ -54,14 +54,16 @@ const previousDate = previous.toISOString().slice(0, 10);
         corrected = true;
         await page.clock.setFixedTime(new Date(previous.getTime() + 31000));
         await tomorrow.click();
-        await page.locator('#imageList a[href="data/zameny/' + correctedFile + '"]').waitFor({ timeout: 5000 });
-        const correctedPhoto = page.locator('#imageList a[href="data/zameny/' + correctedFile + '"]');
+        await page.locator('#imageList a:is(.crop,.whole)[href="data/zameny/' + correctedFile + '"]').waitFor({ timeout: 5000 });
+        const correctedPhoto = page.locator('#imageList a:is(.crop,.whole)[href="data/zameny/' + correctedFile + '"]');
         const today = page.locator('.tabs button[data-day="0"]:visible').first();
         async function revisit(ms, expectedRequest) {
           await page.clock.setFixedTime(new Date(previous.getTime() + ms));
           const response = page.waitForResponse(expectedRequest, { timeout: 5000 });
           await tomorrow.click();
-          await (await response).finished();
+          // The app may cancel an HTTP-error response without reading its body.
+          // Waiting for response.finished() can then hang indefinitely in Playwright.
+          await response;
           await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         }
         const indexResponse = response => response.url().endsWith('/data/zameny/index.json');
@@ -106,7 +108,7 @@ const previousDate = previous.toISOString().slice(0, 10);
         } finally {
           release();
         }
-        await page.locator('#imageList a[href="data/zameny/' + correctedFile + '"]').waitFor({ timeout: 5000 });
+        await page.locator('#imageList a:is(.crop,.whole)[href="data/zameny/' + correctedFile + '"]').waitFor({ timeout: 5000 });
       } catch (error) {
         problems.push(width + 'px: ' + String(error).split('\n')[0]);
       } finally {
