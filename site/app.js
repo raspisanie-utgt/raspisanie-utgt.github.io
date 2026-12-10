@@ -1677,12 +1677,17 @@
     // Анонимный счётчик устройств (tools/schetchik.gs, таблица на почте расписания): раз в день «+1»,
     // открыт ли сайт как приложение, вид устройства, семейство ОС и браузера. Ни меток, ни адресов —
     // на устройстве хранится только дата последней отметки (см. privacy.html). Автопроверки (Playwright) не считаются.
-    setTimeout(function () {
-      var today = A.moscowNow().date;
-      if (navigator.webdriver || !navigator.onLine || store("utgt-counted") === today) return;
-      store("utgt-counted", today);
-      fetch(COUNTER + "?" + window.VisitStats.query(navigator, screen, window.matchMedia && window.matchMedia.bind(window), standalone()), { mode: "no-cors", cache: "no-store", keepalive: true }).catch(function () {});
-    }, 4000);
+    var countVisit = window.VisitStats.dailyCounter({
+      day: function () { return A.moscowNow().date; },
+      skip: function () { return navigator.webdriver || !navigator.onLine; },
+      read: function () { return store("utgt-counted"); },
+      write: function (value) { store("utgt-counted", value); },
+      send: function () {
+        return fetch(COUNTER + "?" + window.VisitStats.query(navigator, screen, window.matchMedia && window.matchMedia.bind(window), standalone()), { mode: "no-cors", cache: "no-store", keepalive: true });
+      }
+    });
+    setTimeout(countVisit, 4000);
+    window.addEventListener("online", countVisit);
     // Проверка интернета для значка: каждые 15 с, пока страница на экране, — крошечный запрос одних
     // заголовков мимо офлайн-кеша. Ответил быстро — всё хорошо, медленно — «медленный», не ответил — «нет».
     // Показано сохранённое, а связь появилась — сразу подтягиваем свежие данные.

@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+const require=createRequire(import.meta.url),tools=process.env.CF_TOOLS;
+const {Miniflare,convertV4MiniflareOptions}=require(path.join(tools,'node_modules/miniflare'));
+const code=fs.readFileSync(new URL('./worker.mjs',import.meta.url),'utf8');
+const persist=fs.mkdtempSync(path.join(os.tmpdir(),'utgt-vk-news-'));
+const secret='test-news-secret-1234',confirmation='confirmation_test';
+const options={...convertV4MiniflareOptions({modules:true,script:code,compatibilityDate:'2026-11-26',bindings:{NEWS_CALLBACK_SECRET:secret,NEWS_CONFIRMATION_CODE:confirmation},durableObjects:{NEWS:{className:'NewsFeed',useSQLite:true}}}),resourcePersistencePath:persist,telemetry:{enabled:false}};
+let mf=new Miniflare(options);
+const post=(id=1)=>({id,owner_id:-214137,from_id:-214137,post_type:'post',date:Math.floor(Date.now()/1000),text:'Студенческая новость '+id});
+const event=(object=post(),extra={})=>({group_id:214137,type:'wall_post_new',secret,object,...extra});
+const call=e=>mf.dispatchFetch('https://test/callback',{method:'POST',body:JSON.stringify(e)});
+const feed=async()=>await(await mf.dispatchFetch('https://test/news.json')).json();
+try{
+ assert.equal((await feed()).initialized,false);
+ assert.equal((await call(event(post(),{secret:'wrong'}))).status,403);
+ assert.equal((await call(event(post(),{group_id:242740134}))).status,403);
+ assert.equal(await(await call(event(null,{type:'confirmation'}))).text(),confirmation);
+ assert.equal(await(await call(event())).text(),'ok');
+ await call(event());assert.equal((await feed()).items.length,1);
+ for(const change of [{owner_id:-1},{from_id:1},{friends_only:1},{marked_as_ads:1},{donut:{is_donut:true}},{post_type:'suggest'},{date:Math.floor(Date.now()/1000)+3600},{text:''}])await call(event({...post(2),...change}));
+ assert.equal((await feed()).items.length,1);
+ assert.equal((await mf.dispatchFetch('https://test/callback',{method:'POST',body:'x'.repeat(262145)})).status,400);
+ await mf.dispose();mf=new Miniflare(options);assert.equal((await feed()).items.length,1,'data survives restart');
+ const items=await Promise.all(Array.from({length:54},(_,i)=>call(event(post(i+2)))));assert.ok(items.every(r=>r.ok));
+ const out=await feed();assert.equal(out.items.length,50);assert.equal(new Set(out.items.map(p=>p.id)).size,50);
+ assert.ok(out.items.every(p=>!('secret' in p)&&!('attachments' in p)));
+ console.log('PASS: real workerd/SQLite; confirmation; auth/group isolation; public posts only; dedupe; concurrent writes; restart; bounded body/history; no secrets in feed');
+}finally{await mf.dispose();}

@@ -1,0 +1,43 @@
+name: Браузерные регрессии
+
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'tests/browser/**'
+      - 'build_site.py'
+      - '.github/workflows/browser-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - name: Кабинеты, узкие экраны, функции, офлайн, доступность, замены
+        env:
+          W: "246"
+        run: bash tests/browser/run.sh 03 04 07 08 10 12 15
+      - name: Отчёт и снимки
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-smoke-${{ github.run_id }}
+          path: _proverka/
+          if-no-files-found: warn
+          retention-days: 7
