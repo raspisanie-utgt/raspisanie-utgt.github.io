@@ -35,3 +35,26 @@ def test_callback_outage_retains_old_posts_and_filters_new(monkeypatch,tmp_path)
     result=json.loads(out.read_text(encoding='utf-8'));assert len(result['items'])==1
     assert result['items'][0]['url'].endswith('_2');assert 'text' not in result['items'][0]
     assert result['hidden']==['https://vk.com/wall-214137_3']
+
+
+@pytest.mark.parametrize('error', [requests.Timeout, requests.HTTPError, ValueError])
+@pytest.mark.parametrize('college', [None, []])
+def test_callback_failure_preserves_existing_news_without_error_details(monkeypatch, tmp_path, capsys, error, college):
+    out = tmp_path / 'news.json'
+    old = {'title': 'Прежняя новость', 'from': 'vk', 'date': '30 октября 2026',
+           'day': '2026-10-30', 'url': 'https://vk.com/wall-214137_1'}
+    out.write_text(json.dumps({'items': [old], 'cached': {'vk': [old]}}), encoding='utf-8')
+    before = out.read_bytes()
+    monkeypatch.setattr(news, 'OUT', out)
+    monkeypatch.setattr(sys, 'argv', ['news.py'])
+    monkeypatch.setenv('VK_CALLBACK_FEED', FEED)
+    monkeypatch.delenv('VK_SERVICE_TOKEN', raising=False)
+    monkeypatch.setattr(news, 'college_news', lambda _: college)
+    def fail(_):
+        raise error('test-private-error-detail')
+    monkeypatch.setattr(news, 'vk_callback_posts', fail)
+    assert news.main() == (1 if college is None else 0)
+    assert json.loads(out.read_text(encoding='utf-8'))['items'] == [old]
+    if college is None:
+        assert out.read_bytes() == before
+    assert 'test-private-error-detail' not in capsys.readouterr().err
