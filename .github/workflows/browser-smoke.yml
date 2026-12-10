@@ -32,7 +32,7 @@ jobs:
       - name: Кабинеты, узкие экраны, функции, офлайн, доступность, замены
         env:
           W: "246"
-        run: bash tests/browser/run.sh 03 04 07 08 10 12
+        run: bash tests/browser/run.sh 03 04 07 08 10 12 15
       - name: Отчёт и снимки
         if: always()
         uses: actions/upload-artifact@v7
