@@ -196,6 +196,10 @@ h1::first-letter { text-transform: uppercase; }
 .lesson .room:not(:empty) { align-self: start; font-size: 15px; font-weight: 700; color: var(--c, var(--accent)); background: var(--b, var(--accent-soft)); padding: 2px 7px; border-radius: 8px; }
 /* узкий телефон: «ауд.» в плашке не помещается рядом с длинным названием — цвет плашки и так говорит, что это кабинет */
 @media (max-width: 360px) { .lesson .room .pre { display: none; } .lesson .room:not(:empty) { padding: 2px 6px; } }
+@media (max-width: 320px) {
+  .lesson { grid-template-columns: 58px minmax(0, 1fr); column-gap: 8px; padding-left: 10px; padding-right: 10px; }
+  .lesson .room { grid-column: 2; grid-row: 2; justify-self: start; max-width: 100%; margin-top: 4px; }
+}
 /* Метки — одинаковые везде: оранжевая — замена/изменение, синяя — сегодня/идёт/состояние */
 .tag {
   display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px;
