@@ -209,3 +209,26 @@ def test_only_explicit_public_reports_are_published():
     assert len(repo.issues) == 1
     assert repo.issues[0][0] == "Telegram: ошибка в кабинете 2-18"
     assert [p["text"] for m, p in bot.calls if m == "sendMessage"] == [T.PUBLIC_OPT_IN, T.PRIVATE_NOTICE, T.THANKS]
+
+
+@pytest.mark.parametrize("text", ["/report", "/report   ", "/reporter текст", "продолжение прошлого обращения"])
+def test_missing_or_unrelated_consent_never_creates_issue(text):
+    bot, repo = FakeBot([]), FakeRepo()
+    assert T.handle(msg(text), bot, repo, lambda *_: None) is False
+    assert repo.issues == []
+
+
+@pytest.mark.parametrize("contact", ["name@example.org", "@private_user", "+7 912 345-67-89"])
+def test_opt_in_does_not_publish_detected_contacts(contact):
+    bot, repo, logs = FakeBot([]), FakeRepo(), []
+    assert T.handle(msg("/report ошибка; " + contact), bot, repo, logs.append) is False
+    assert repo.issues == [] and not any(contact in line for line in logs)
+    assert bot.calls[-1][1]["text"] == T.PRIVATE_NOTICE
+
+
+def test_explicit_multiline_report_preserves_text_but_not_sender():
+    bot, repo = FakeBot([]), FakeRepo()
+    assert T.handle(msg("/REPORT Ошибка у 11-А\nНе та аудитория"), bot, repo, lambda *_: None)
+    assert len(repo.issues) == 1
+    assert all(line in repo.bodies[0] for line in ("Ошибка у 11-А", "Не та аудитория"))
+    assert "anya_secret" not in repo.bodies[0]
