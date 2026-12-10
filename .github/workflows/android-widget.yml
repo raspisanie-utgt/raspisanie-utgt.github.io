@@ -1,0 +1,48 @@
+name: Проверка Android-виджета
+
+on:
+  push:
+    branches: [main, feature/android-widget-0.3-review]
+    paths: ['android-widget/**', '.github/workflows/android-widget.yml']
+  pull_request:
+    paths: ['android-widget/**', '.github/workflows/android-widget.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-widget-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Подготовить существующий JDK17 и SDK34
+        shell: bash
+        run: |
+          test -x "${JAVA_HOME_17_X64:?JDK17 unavailable}/bin/java"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          if [ ! -d "$sdk/platforms/android-34" ] || [ ! -d "$sdk/build-tools/34.0.0" ]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+          fi
+      - name: Собрать APK и выполнить lint
+        working-directory: android-widget
+        run: ./gradlew :app:assembleDebug :app:lintDebug --no-daemon --console=plain
+      - name: Проверить движок, замены, размеры и листание
+        working-directory: android-widget
+        run: |
+          "$JAVA_HOME/bin/java" -cp rhino-1.7.15.jar org.mozilla.javascript.tools.shell.Main -version 200 tools/engine-smoke.js
+          mkdir -p build/presentation-tests
+          "$JAVA_HOME/bin/javac" -encoding UTF-8 -d build/presentation-tests app/src/main/java/ru/utgt/widget/WidgetPresentation.java tools/WidgetPresentationTest.java
+          "$JAVA_HOME/bin/java" -cp build/presentation-tests ru.utgt.widget.WidgetPresentationTest
+      # APK не загружается в публичные артефакты и не выпускается автоматически.
