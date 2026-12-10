@@ -30,3 +30,25 @@ test('payload contains categories only, never UA, versions, IDs or group', () =>
   assert.equal(q, 'v=2&app=1&dev=k&os=w&br=c');
   assert.equal(S.query({}, {}, null, false), 'v=2&app=0&dev=u&os=o&br=x');
 });
+
+test('network failure releases only its own daily claim; online retry can succeed', async () => {
+  let day='2026-12-05', stored=null, skip=true, attempts=0, fail=true;
+  const count=S.dailyCounter({day:()=>day,skip:()=>skip,read:()=>stored,write:v=>{stored=v;},send:async()=>{attempts++;if(fail)throw Error('offline');}});
+  assert.equal(await count(),false);assert.equal(attempts,0);
+  skip=false;
+  assert.equal(await count(),false);assert.equal(stored,'');
+  fail=false;
+  assert.equal(await count(),true);assert.equal(stored,day);
+  assert.equal(await count(),false);assert.equal(attempts,2);
+  day='2026-12-06';
+  assert.equal(await count(),true);assert.equal(attempts,3);
+});
+test('daily count suppresses concurrent requests and does not erase another day', async () => {
+  let stored=null, reject, attempts=0;
+  const count=S.dailyCounter({day:()=> '2026-12-05',skip:()=>false,read:()=>stored,write:v=>{stored=v;},send:()=>{attempts++;return new Promise((_,r)=>{reject=r;});}});
+  const first=count();
+  assert.equal(await count(),false);
+  assert.equal(attempts,1);
+  stored='2026-12-06';reject(Error('offline'));
+  assert.equal(await first,false);assert.equal(stored,'2026-12-06');
+});
