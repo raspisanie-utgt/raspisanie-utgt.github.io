@@ -861,6 +861,21 @@ def retain_previous_on_failure(meta, old):
     return meta
 
 
+def ocr_retry_due(old, now):
+    """Retry failed current/future orders at most hourly, without treating them as new orders."""
+    if not old or not old.get("images") or old.get("ocr_ok") is not False:
+        return False
+    if old.get("manual") or old.get("checked_by_hand"):
+        return False
+    if old["date"] < now.date().isoformat():
+        return False
+    try:
+        last = dt.datetime.fromisoformat(old.get("ocr_retry_at") or old["fetched_at"])
+        return now - last >= dt.timedelta(hours=1)
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
     """Скачивает картинки дня, распознаёт, пишет <date>.json. True, если что-то изменилось."""
     date = block["date"]
@@ -879,15 +894,20 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
         blobs.append(r.content)
         ext = ".jpg" if r.content[:2] == b"\xff\xd8" else ".png"  # бывает и JPEG — имя по содержимому
         images.append({"url": url, "file": f"{date}-{i}{ext}", "sha1": hashlib.sha1(r.content).hexdigest()})
-    if old and [i["sha1"] for i in old["images"]] == [i["sha1"] for i in images]:
+    now = dt.datetime.now(TZ)
+    same_images = bool(old and [i["sha1"] for i in old["images"]] == [i["sha1"] for i in images])
+    if same_images and not ocr_retry_due(old, now):
         log(f"{date}: без изменений")
         return False
+    if same_images:
+        log(f"{date}: повторное распознавание после сбоя OCR")
 
     tables = []
     for img, blob in zip(images, blobs):
         write_atomic(out_dir / img["file"], blob)
         # шапка уже нашлась на предыдущей картинке дня — эта может быть продолжением таблицы без шапки
-        t = ocr_table(out_dir / img["file"], vocab, continued=any(x.get("in_table") for x in tables))
+        t = ocr_table(out_dir / img["file"], vocab, continued=any(x.get("in_table") for x in tables),
+                      alternate=same_images)
         if t.get("box"):
             img["table"] = t["box"]
         tables.append(t)
@@ -917,6 +937,19 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
     }
     apply_manual(meta)
     retain_previous_on_failure(meta, old)
+    if same_images:
+        # A re-read is not a new publication by the college.
+        for key in ("fetched_at", "first_seen", "updated_at", "prev_all_changes"):
+            if key in old:
+                meta[key] = old[key]
+        meta["ocr_retry_at"] = now.isoformat(timespec="minutes")
+        # A failed alternate read must not replace an earlier non-empty result.
+        if not meta["ocr_ok"] and old.get("all_changes"):
+            for key in ("all_changes", "groups_in_order", "title"):
+                if key in old:
+                    meta[key] = old[key]
+            meta["ocr_uncertain"] = True
+            meta["retained_previous"] = True
     write_atomic(meta_path, json.dumps(meta, ensure_ascii=False, indent=1))
     log(f"{date}: {len(images)} картинок, групп с заменами {len(all_changes)}, ocr_ok={meta['ocr_ok']}")
     return True
@@ -1025,6 +1058,16 @@ def main():
         for b in ochnoe:
             try:  # одна битая картинка (например, старого дня) не мешает разобрать остальные дни
                 process_block(b, session, vocab)
+                # A saved document with failed OCR is also a monitoring failure,
+                # even if download succeeded or the retry is throttled.
+                day = b["date"]
+                if day >= dt.datetime.now(TZ).date().isoformat():
+                    path = OUT_DIR / f"{day}.json"
+                    if path.exists():
+                        meta = json.loads(path.read_text(encoding="utf-8"))
+                        if meta.get("images") and meta.get("ocr_ok") is False:
+                            failed.append(day)
+                            print(f"ОШИБКА {day}: распоряжение требует проверки (OCR)", file=sys.stderr)
             except Exception as e:  # noqa: BLE001
                 failed.append(b["date"])
                 reason = ("не удалось скачать изображение: " + utgt_net.failure_reason(e)
