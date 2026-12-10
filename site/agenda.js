@@ -379,9 +379,14 @@
         (roomNotice(it) ? " (" + (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject) ? roomNotice(it) : "кабинет не указан — возможен дистант, уточните у преподавателя") + ")" : "");
       if (parts.indexOf(s) < 0) parts.push(s);
     });
+    var unverified = !!(z && (z.load_failed || z.ocr_uncertain || !z.ocr_ok));
+    if (unverified) {
+      var warning = "Актуальные замены не подтверждены. ";
+      if (!parts.length) return warning + "По доступным данным занятия не отображаются, но это не подтверждает отмену пар. Проверьте распоряжение: https://raspisanie-utgt.github.io/";
+      return warning + "Предварительный список (может быть неполным): " + parts.join(", ") + ". Замены распознаны неуверенно — сверьтесь с картинкой на сайте: https://raspisanie-utgt.github.io/";
+    }
     if (!parts.length) return "пар нет" + (ag.off ? " — " + ag.off.reason : ag.weekday === 7 ? " — воскресенье" : "") + ".";
-    return parts.join(", ") + "." + (z && (z.load_failed || z.ocr_uncertain || !z.ocr_ok)
-      ? " Замены распознаны неуверенно — сверьтесь с картинкой на сайте." : "");
+    return parts.join(", ") + ".";
   }
 
   // Данные давно не обновлялись (ежечасная проверка встала): «31.10 в 15:49» или "".
