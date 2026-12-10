@@ -1,0 +1,3 @@
+-keep class org.mozilla.javascript.** { *; }
+-dontwarn javax.lang.model.**
+-dontwarn javax.tools.**

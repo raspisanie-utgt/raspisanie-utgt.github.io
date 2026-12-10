@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="@drawable/card_light">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+  <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="УТЖТ · Расписание" android:textSize="19sp" android:textStyle="bold" android:maxLines="1"/>
+  <TextView android:id="@+id/settings" android:layout_width="40dp" android:layout_height="40dp" android:text="⚙" android:gravity="center" android:textSize="22sp" android:contentDescription="Настройки"/>
+  <TextView android:id="@+id/refresh" android:layout_width="40dp" android:layout_height="40dp" android:text="↻" android:gravity="center" android:textSize="26sp" android:contentDescription="Обновить"/>
+ </LinearLayout>
+ <TextView android:id="@+id/date" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:paddingBottom="8dp"/>
+ <TextView android:id="@+id/substitutions" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" android:paddingBottom="3dp"/>
+ <LinearLayout android:id="@+id/items" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"/>
+ <LinearLayout android:id="@+id/pager" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+  <TextView android:id="@+id/previous" android:layout_width="40dp" android:layout_height="28dp" android:text="‹" android:textSize="24sp" android:gravity="center" android:contentDescription="Предыдущие пары"/>
+  <TextView android:id="@+id/position" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="11sp" android:gravity="center" android:maxLines="1"/>
+  <TextView android:id="@+id/next" android:layout_width="40dp" android:layout_height="28dp" android:text="›" android:textSize="24sp" android:gravity="center" android:contentDescription="Следующие пары"/>
+ </LinearLayout>
+ <TextView android:id="@+id/footer" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:paddingTop="8dp" android:maxLines="2"/>
+</LinearLayout>

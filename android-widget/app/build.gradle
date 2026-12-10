@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'ru.utgt.widget'
+    compileSdk 34
+    defaultConfig { applicationId 'ru.utgt.widget'; minSdk 26; targetSdk 34; versionCode 3; versionName '0.3-preview' }
+    buildTypes { release { minifyEnabled true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro' } }
+}
+dependencies { implementation files('../rhino-1.7.15.jar') }
