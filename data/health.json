@@ -1,7 +1,9 @@
 {
- "failures": 0,
- "failing": [],
- "since": null,
- "last_check": "2026-12-10T08:36+03:00",
+ "failures": 1,
+ "failing": [
+  "news"
+ ],
+ "since": "2026-12-11T17:24+03:00",
+ "last_check": "2026-12-11T17:24+03:00",
  "issue_open": false
 }
