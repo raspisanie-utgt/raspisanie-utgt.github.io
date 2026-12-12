@@ -427,7 +427,33 @@ def _reread_legacy_subject(image, box, vocab, original=None):
         pair = _exact_language_pair(first, vocab)
         if pair and (not original or (_looks_like_language_pair(original) and _same_language_slots(original, first))):
             return pair
+    if compound:
+        return _read_language_lines(image, box, vocab, original, readings)
     return None
+
+
+def _read_language_lines(image, box, vocab, original, readings):
+    """Мелкая строка языков под названием. Два точных чтения, с проверкой порядка."""
+    match = re.fullmatch(r"(Иностранный язык(?: в профессиональной деятельности)?)\s*"
+                         r"\(\{?([ан])[а-я]+\s*/\s*([ан])[а-я]+\)", original.replace(" — ", " "), re.I)
+    if not match:
+        return None
+    x, y, right, bottom = box
+    crop = image.crop((x + 2, y + 1, right - 1, bottom))
+    lines = _runs((np.asarray(crop) < 128).any(1))
+    if len(lines) != 2:
+        return None
+    start, end = lines[1]
+    line = crop.crop((0, start, crop.width, end))
+    line = line.crop(ImageOps.invert(line).getbbox())
+    reads = [_tesseract(ImageOps.expand(line.resize((line.width * k, line.height * k), Image.LANCZOS),
+                                        border=16, fill=255), 7) for k in (3, 4)]
+    names = re.fullmatch(r"\((\w+)\s*/\s*(\w+)\)", reads[0])
+    if reads[0] != reads[1] or not names or any(names[i][0].lower() != match[i + 1].lower() for i in (1, 2)):
+        return None
+    if not any(_same_language_slots(value, reads[0]) for value in readings):
+        return None
+    return _exact_language_pair(match[1] + " " + reads[0], vocab)
 
 
 
@@ -497,7 +523,62 @@ def cell_ink_fraction(image, ignore_rules=False):
 def ocr_table(path, vocab=EXTRA_SUBJECTS, rooms=None, continued=False, alternate=False):
     """Находит сетку таблицы; продолжение листа может не содержать заголовок."""
     rooms = known_rooms() if rooms is None else rooms
-    im, ink, hlines, vlines, angle = _recover_grid(Image.open(path).convert("L"))
+    with Image.open(path) as source:
+        image = source.convert("L")
+    spread = _side_by_side(image)
+    if not spread:
+        return _read_table(image, vocab, rooms, continued, alternate)
+
+    # У каждой страницы собственная сетка и шапка. Не переносим последнюю
+    # группу слева на правую страницу и не публикуем половину распоряжения.
+    left, right = [_read_table(page, vocab, rooms, False, alternate) for page in spread]
+    if not left["ok"] or not right["ok"]:
+        return {"ok": False, "error": "не прочитана одна из двух таблиц", "rows": []}
+    titles = {re.sub(r"\W", "", t["title"].lower()) for t in (left, right) if t["title"]}
+    if len(titles) > 1:
+        return {"ok": False, "error": "разные заголовки таблиц", "rows": []}
+    a, b = left["box"], right["box"]
+    box = ([a[0], min(a[1], b[1]), b[2] + spread[0].width, max(a[3], b[3]), *image.size]
+           if a and b else None)
+    return {**left, "rows": left["rows"] + right["rows"], "box": box,
+            "title": left["title"] or right["title"],
+            "group_doubt": left["group_doubt"] or right["group_doubt"]}
+
+
+def _side_by_side(image):
+    """Разворот из двух страниц, как в №97. У одиночной таблицы нет двух полных сеток."""
+    w, h = image.size
+    if w <= h:
+        return None
+    pages = image.crop((0, 0, w // 2, h)), image.crop((w // 2, 0, w, h))
+    for page in pages:
+        _, cols = _table_grid(np.asarray(page) < 128)
+        if len(cols) != 5 or cols[-1] - cols[0] < page.width * 0.6:
+            return None
+    return pages
+
+
+def _group_under_cursor(image, box):
+    """В снимке редактора курсор может закрыть первую цифру от рамки до рамки."""
+    x, y, right, bottom = box
+    crop = image.crop((x + 2, y + 1, right - 2, bottom))
+    ink = np.asarray(crop) < 128
+    if crop.height < 10:
+        return None
+    lines = np.flatnonzero(ink[:2].all(0) & ink[-2:].all(0) & (ink.mean(0) > 0.9))
+    if len(lines) != 1 or ink[:, :lines[0]].any():
+        return None
+    col = int(lines[0])
+    crop.paste(255, (col, 0, col + 1, crop.height))
+    reads = [_tesseract(ImageOps.expand(crop.resize((crop.width * k, crop.height * k), Image.LANCZOS),
+                                        border=20, fill=255), 7) for k in (3, 5)]
+    return reads[0] if reads[0] == reads[1] and reads[0] in known_groups() else None
+
+
+def _read_table(image, vocab, rooms, continued, alternate):
+    im, ink, hlines, vlines, angle = _recover_grid(image)
+    if im.width > im.height and len(vlines) >= 9:
+        return {"ok": False, "error": "не удалось разделить таблицы", "rows": []}
     if len(hlines) < 3:
         return {"ok": False, "error": "таблица не найдена", "rows": []}
     if len(vlines) < 4:
@@ -579,6 +660,10 @@ def ocr_table(path, vocab=EXTRA_SUBJECTS, rooms=None, continued=False, alternate
                 g2, ok2 = normalize_group(cell(vlines[0], vlines[1], gy0, gy1, 7, k)[0])
                 if g2 and (ok2 or not g):
                     g, g_ok = g2, ok2
+            if not g:
+                recovered = _group_under_cursor(im, (vlines[0], gy0, vlines[1], gy1))
+                if recovered:
+                    g, g_ok = recovered, True
         if g:
             group, group_sure = g, g_ok
             group_doubt |= not g_ok  # название группы прочитано криво — строка может быть чьей угодно
