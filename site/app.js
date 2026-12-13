@@ -300,7 +300,8 @@
       }, 2500);
     }
     var g = state.group;
-    roomSurvey.select(state.teacher ? null : g);
+    var home = homeGroup();
+    roomSurvey.select(state.teacher || (home && home !== g) ? null : g);
     drawCalendar(params.get("date") || now.date);
     drawUseful(now);
     drawStrip(now);
@@ -1804,6 +1805,8 @@
     if (!state.group || state.teacher) return;
     saveHomeGroup(homeGroup() === state.group ? null : state.group);
     drawMyGroup();
+    roomSurvey.select(state.group);
+    roomSurvey.update(state.savedHit ? null : state.schedules[state.group], A.moscowNow().date, state.data);
   });
   $("myGroupBack").addEventListener("click", function () {
     var home = homeGroup();

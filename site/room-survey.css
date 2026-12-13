@@ -7,15 +7,21 @@
   overflow-wrap: anywhere;
 }
 .room-survey h2 { font-size: 16px; margin: 0 0 8px; }
+.room-survey:has(#roomSurveyOpen:not([hidden])) { padding: 0; }
+#roomSurveyOpen { width: 100%; text-align: left; background: none; color: var(--accent); border: 0; padding: 12px; }
+#roomSurveyOpen::after { content: "›"; float: right; }
+.room-survey [type=submit]:enabled { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .room-survey p { margin: 8px 0; font-size: 13px; color: var(--muted); }
 .room-survey label, .room-survey small { display: block; margin: 6px 0; }
-.room-survey label { font-size: 13px; }
+.room-survey label { font-size: 14px; font-weight: 600; margin-top: 14px; }
+.room-survey label span { display: block; font-weight: 400; margin-bottom: 6px; }
+.room-survey small { color: var(--muted); font-size: 13px; }
 .room-survey input, .room-survey button {
   font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
 }
-.room-survey input { box-sizing: border-box; max-width: 100%; width: 120px; }
+.room-survey input { box-sizing: border-box; width: 100%; min-width: 0; font-size: 16px; }
 .room-survey input[aria-invalid="true"] { border-color: #bc634b; }
-.room-survey button { cursor: pointer; font-size: 13px; }
+.room-survey button { cursor: pointer; font-size: 14px; min-height: 42px; }
 .room-survey button:disabled { opacity: .65; cursor: default; }
 .room-survey-actions { display: flex; flex-wrap: wrap; gap: 6px; }
