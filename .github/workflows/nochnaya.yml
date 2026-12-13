@@ -55,11 +55,23 @@ jobs:
           k=0
           bash tools/check_generated_ocr.sh > _proverka/01_ocr_targeted.txt 2>&1 || k=1
           tail -60 _proverka/01_ocr_targeted.txt
-          echo "01_ocr_targeted              проблем: $k" >> _proverka/svodka.txt
+          echo "01_ocr_targeted              проблем: $k" > _proverka/ocr-summary.txt
 
       - name: Полная проверка в браузере
         continue-on-error: true
         run: bash tests/browser/run.sh
+
+      - name: Собрать итог всех проверок
+        if: always()
+        run: |
+          mkdir -p _proverka
+          touch _proverka/svodka.txt
+          if [ -f _proverka/ocr-summary.txt ]; then
+            cat _proverka/ocr-summary.txt >> _proverka/svodka.txt
+          fi
+          if [ -f _proverka/00_testy.txt ]; then
+            grep -h "^ИТОГ: проблем" _proverka/00_testy.txt | sed 's/ИТОГ: проблем/00_testy                     проблем:/' >> _proverka/svodka.txt || true
+          fi
 
       - name: Сохранить отчёты и скриншоты проверки
         if: always()
@@ -77,5 +89,4 @@ jobs:
           HEALTH_ASSIGNEE: olegskorostrel-wq
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          grep -h "ИТОГ" _proverka/00_testy.txt | sed 's/ИТОГ: проблем/00_testy                     проблем:/' >> _proverka/svodka.txt || true
           python tools/nochnaya.py _proverka

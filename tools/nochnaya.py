@@ -16,14 +16,25 @@ import requests
 LABEL = "ночная проверка"
 
 
-def report(folder):
-    """(всего проблем, текст для задачи)."""
+def report(folder, expected=None):
+    """(всего проблем, текст для задачи); неполный прогон не считается успешным."""
     folder = Path(folder)
     summary = (folder / "svodka.txt").read_text(encoding="utf-8") if (folder / "svodka.txt").exists() else ""
-    total = sum(int(n) for n in re.findall(r"проблем:\s*(\d+)", summary))
-    if not summary:
-        total = 1
+    if expected is None:
+        browser = Path(__file__).resolve().parents[1] / "tests" / "browser"
+        expected = {"00_testy", "01_ocr_targeted"} | {p.stem for p in browser.glob("[0-9][0-9]_*.js")}
+    rows = re.findall(r"^(\S+)\s+проблем:\s*(\d+)\b", summary, re.MULTILINE)
+    present = {name for name, _ in rows}
+    missing = sorted(set(expected) - present)
+    duplicates = sorted(name for name in present if sum(n == name for n, _ in rows) > 1)
+    total = sum(int(n) for _, n in rows) + len(missing) + len(duplicates)
+    if not rows and not missing:
+        total += 1
     lines = []
+    if missing:
+        lines.append("Не завершены или отсутствуют отчёты: " + ", ".join(missing))
+    if duplicates:
+        lines.append("Дубли строк сводки: " + ", ".join(duplicates))
     for f in sorted(folder.glob("[0-9][0-9]_*.txt")):
         bad = [x.rstrip() for x in f.read_text(encoding="utf-8", errors="replace").splitlines() if x.startswith("  - ")]
         if bad:
@@ -38,7 +49,7 @@ def main(folder):
     print(text)
     token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo:
-        return 0
+        return int(total > 0)
     h = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
     api = f"https://api.github.com/repos/{repo}"
     run = os.environ.get("RUN_URL", "")
@@ -49,18 +60,18 @@ def main(folder):
     if total == 0:
         for i in open_issues:
             requests.post(f"{api}/issues/{i['number']}/comments", headers=h, timeout=30,
-                          json={"body": f"Ночная проверка прошла без замечаний. {run}"})
+                          json={"body": f"Ночная проверка прошла без замечаний. {run}"}).raise_for_status()
             requests.patch(f"{api}/issues/{i['number']}", headers=h, json={"state": "closed", "state_reason": "completed"}, timeout=30)
         return 0
     body = f"Ночная полная проверка сайта нашла проблем: {total}. Запуск: {run}\n\n{text}"
     if open_issues:
-        requests.post(f"{api}/issues/{open_issues[0]['number']}/comments", headers=h, json={"body": body[:60000]}, timeout=30)
+        requests.post(f"{api}/issues/{open_issues[0]['number']}/comments", headers=h, json={"body": body[:60000]}, timeout=30).raise_for_status()
     else:
         data = {"title": "Ночная полная проверка нашла проблемы", "labels": [LABEL], "body": body[:60000]}
         if os.environ.get("HEALTH_ASSIGNEE"):
             data["assignees"] = [os.environ["HEALTH_ASSIGNEE"]]
         requests.post(f"{api}/issues", headers=h, json=data, timeout=30).raise_for_status()
-    return 0
+    return 1
 
 
 if __name__ == "__main__":
