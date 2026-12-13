@@ -21,6 +21,34 @@ def test_callback_parse_authentic_group_and_unconfigured_feed(monkeypatch):
     with pytest.raises(ValueError):news.vk_callback_posts(FEED)
     with pytest.raises(ValueError):news.vk_callback_posts('https://example.com')
 
+def test_empty_callback_and_redirect_preserve_cache(monkeypatch,tmp_path):
+    out=tmp_path/'news.json'
+    old={'title':'Новость','from':'vk','date':'10 декабря 2026','day':'2026-12-10','url':'https://vk.com/wall-214137_7'}
+    out.write_text(json.dumps({'items':[old],'cached':{'vk':[old]}}),encoding='utf-8')
+    monkeypatch.setattr(news,'OUT',out)
+    monkeypatch.setattr(sys,'argv',['news.py'])
+    monkeypatch.setattr(news,'college_news',lambda _:[])
+    monkeypatch.delenv('VK_CALLBACK_FEED',raising=False)
+    monkeypatch.delenv('VK_SERVICE_TOKEN',raising=False)
+    monkeypatch.setenv('VK_NEWS_CF_SUBDOMAIN','example-project')
+    calls=[]
+    resp=response({'schema':1,'group_id':214137,'initialized':True,'items':[]})
+    def stub(url,**kwargs):
+        assert kwargs['allow_redirects'] is False
+        calls.append(url)
+        return resp
+    monkeypatch.setattr(news.requests,'get',stub)
+    assert news.main()==0
+    assert calls==['https://utgt-vk-news.example-project.workers.dev/news.json']
+    assert json.loads(out.read_text(encoding='utf-8'))['cached']['vk']==[old]
+    resp.status_code=302
+    with pytest.raises(ValueError):news.vk_callback_posts(calls[0])
+    with pytest.raises(ValueError):news.vk_callback_posts(FEED)
+    for bad in ['a.b','bad/host','bad@host','-invalid','bad?param','x'*64]:
+        monkeypatch.setenv('VK_NEWS_CF_SUBDOMAIN',bad)
+        with pytest.raises(ValueError):news.vk_callback_url()
+    assert len(calls)==2
+
 def test_callback_outage_retains_old_posts_and_filters_new(monkeypatch,tmp_path):
     out=tmp_path/'news.json';old={'title':'Прежняя новость','from':'vk','date':'30 октября 2026','day':'2026-10-30','url':'https://vk.com/wall-214137_1'}
     out.write_text(json.dumps({'items':[old],'cached':{'vk':[old]}}),encoding='utf-8')

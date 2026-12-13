@@ -1,6 +1,6 @@
 """Последние новости с сайта УТЖТ и посты сообщества ВКонтакте -> data/news.json (заголовок, дата, ссылка).
 
-Посты ВК берутся из VK_CALLBACK_FEED либо через VK_SERVICE_TOKEN. При недоступном или ещё
+Посты ВК берутся из VK_NEWS_CF_SUBDOMAIN, VK_CALLBACK_FEED либо через VK_SERVICE_TOKEN. При недоступном или ещё
 не подключённом источнике прежние посты ВК остаются. Callback получает только новые посты.
 
     python tools/news.py
@@ -140,12 +140,21 @@ def vk_posts(token):
     return vk_parse(data["response"]["items"])
 
 
+def vk_callback_url():
+    # A maintainer can switch accounts without opening up arbitrary URLs or redirects.
+    prefix = os.environ.get("VK_NEWS_CF_SUBDOMAIN") or "konstantingrumeza"
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", prefix):
+        raise ValueError("Неверное имя аккаунта новостей")
+    return f"https://utgt-vk-news.{prefix}.workers.dev/news.json"
+
+
 def vk_callback_posts(url):
-    # This is a public feed, never a secret-bearing URL or an arbitrary fetch target.
-    if url != "https://utgt-vk-news.konstantingrumeza.workers.dev/news.json":
+    if url != vk_callback_url():
         raise ValueError("Неизвестный источник новостей")
-    r = requests.get(url, timeout=30, headers=UA)
+    r = requests.get(url, timeout=30, headers=UA, allow_redirects=False)
     r.raise_for_status()
+    if r.status_code != 200:
+        raise ValueError("Неожиданный ответ источника новостей")
     data = r.json()
     if not isinstance(data, dict) or data.get("schema") != 1 or data.get("group_id") != VK_GROUP:
         raise ValueError("Некорректный источник новостей")
@@ -156,7 +165,9 @@ def vk_callback_posts(url):
         raise ValueError("Некорректная лента")
     if any(not isinstance(p, dict) or p.get("owner_id") != -VK_GROUP or p.get("from_id") != -VK_GROUP for p in posts):
         raise ValueError("Чужая стена")
-    return vk_parse(posts)
+    # A confirmed Callback feed can only be initialized by accepting a public post.
+    # An empty/malformed response is insufficient reason to erase our last good copy.
+    return vk_parse(posts) or None
 
 
 def blocked(item, text):
@@ -210,15 +221,16 @@ def main():
     # посты ВК: текст уже есть, проверяется сразу; если ВК не ответил — остаются прежние посты
     token = os.environ.get("VK_SERVICE_TOKEN")
     feed = os.environ.get("VK_CALLBACK_FEED")
+    use_feed = feed or os.environ.get("VK_NEWS_CF_SUBDOMAIN")
     vk = None
-    if feed and not args.html:
+    if use_feed and not args.html:
         try:
-            vk = vk_callback_posts(feed)
+            vk = vk_callback_posts(feed or vk_callback_url())
         except (requests.RequestException, KeyError, TypeError, ValueError) as e:
             print(f"Лента Callback ВК недоступна ({type(e).__name__}). Сохранённые посты остаются.", file=sys.stderr)
         if vk is None:
             print("Лента Callback ВК пока не подтвердила новые посты.", file=sys.stderr)
-    if not args.html and not token and not feed:
+    if not args.html and not token and not use_feed:
         print("ВК: обновление пропущено — не настроен VK_SERVICE_TOKEN.", file=sys.stderr)
     if token and vk is None and not args.html:
         try:
