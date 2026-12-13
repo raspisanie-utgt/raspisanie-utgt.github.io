@@ -70,6 +70,7 @@ LETTER_FIX = {"п": "П", "д": "Д", "а": "А", "a": "А", "с": "С",
               "c": "С", "©": "С", "в": "В", "b": "В", "л": "Л"}
 
 CANCEL = "Отменить"
+SELF_STUDY = "День самоподготовки"
 EXTRA_SUBJECTS = [CANCEL, "Разговоры о важном", "Химия", "Обществознание", "Биология",
                   "Физическая культура", "Русский язык", "Литература", "История",
                   "История России", "География", "Информатика", "Математика", "Физика",
@@ -402,6 +403,17 @@ def _reread_room(image, box, rooms, original):
     return normalized[0]
 
 
+def _confirm_self_study(image, box, text):
+    # In a short cell the bottom feet of both Д can be cropped into Л.
+    # Only an exact full phrase on two less tightly cropped reads is sufficient.
+    if not re.fullmatch(r"[дл]ень самопо[дл]готовки", " ".join(text.casefold().split())):
+        return False
+    x0, y0, x1, y1 = box
+    crop = image.crop((x0 + 3, y0 + 1, x1 - 3, y1 - 1))
+    return all(" ".join(read_binary_cell(crop, scale, threshold, mode).casefold().split()) == SELF_STUDY.casefold()
+               for scale, threshold, mode in ((5, 180, 6), (3, 140, 7)))
+
+
 def _reread_legacy_subject(image, box, vocab, original=None):
     x0, y0, x1, y1 = box
     readings = []
@@ -541,6 +553,7 @@ def ocr_table(path, vocab=EXTRA_SUBJECTS, rooms=None, continued=False, alternate
     box = ([a[0], min(a[1], b[1]), b[2] + spread[0].width, max(a[3], b[3]), *image.size]
            if a and b else None)
     return {**left, "rows": left["rows"] + right["rows"], "box": box,
+            "compact_recovery": left.get("compact_recovery") or right.get("compact_recovery"),
             "title": left["title"] or right["title"],
             "group_doubt": left["group_doubt"] or right["group_doubt"]}
 
@@ -573,6 +586,51 @@ def _group_under_cursor(image, box):
     reads = [_tesseract(ImageOps.expand(crop.resize((crop.width * k, crop.height * k), Image.LANCZOS),
                                         border=20, fill=255), 7) for k in (3, 5)]
     return reads[0] if reads[0] == reads[1] and reads[0] in known_groups() else None
+
+
+def _small_line(image, box, scale, mode=7):
+    left, top, right, bottom = box
+    if right - left < 4 or bottom - top < 3:
+        return ""
+    band = image.crop((left + 1, top + 1, right - 1, bottom))
+    large = band.resize((band.width * scale, band.height * scale), Image.LANCZOS)
+    return _tesseract(ImageOps.expand(large, 12, 255), mode)
+
+
+def _small_table_header(image, columns, top, bottom):
+    """Мелкая шапка. Вся строка сохраняет крайние буквы и разделители ячеек."""
+    if len(columns) != 5 or not 8 <= bottom - top <= 16:
+        return False
+    for scale in (3, 5):
+        line = _small_line(image, (columns[0], top, columns[-1], bottom), scale).casefold()
+        if not re.match(r"^[гт]руппа\s*\|\s*урок\s*\|", line) or line.count("|") < 3 or re.search(r"\d", line):
+            return False
+    return True
+
+
+def _compact_subject(image, box, vocab, original):
+    """Мелкий шрифт. Не меняем код, не склеиваем подгруппы и не угадываем отмены."""
+    if "/" in original or _looks_like_language_pair(original) or not 8 <= box[3] - box[1] <= 16:
+        return None
+    choices = []
+    for scale in (4, 5):
+        text = _small_line(image, box, scale, 6)
+        if not text or "/" in text:
+            return None
+        if text.casefold() == "мероприятие":
+            choices.append("Мероприятие")
+            continue
+        name, ok = snap_subject(text, vocab)
+        code = subject_code(name)
+        if (not ok or name == CANCEL or name not in vocab or subject_code(text) != code or
+                (subject_code(original) and subject_code(original) != code)):
+            return None
+        # A near match is acceptable only for a long label with the same explicit code.
+        if text.casefold() != name.casefold() and not (code and len(name) > 30 and
+                difflib.SequenceMatcher(None, text.casefold(), name.casefold()).ratio() >= 0.96):
+            return None
+        choices.append(name)
+    return choices[0] if choices[0] == choices[1] else None
 
 
 def _read_table(image, vocab, rooms, continued, alternate):
@@ -616,6 +674,7 @@ def _read_table(image, vocab, rooms, continued, alternate):
         return (a, b) if b - a > 1.5 * (y1 - y0) else (y0, y1)
 
     title, rows, in_table, group, group_doubt = "", [], continued, None, False
+    compact_recovery = row_h <= 11
     group_sure = True  # группа текущего блока прочитана уверенно — следующие строки блока наследуют это
     for y0, y1 in zip(hlines, hlines[1:]):
         if y1 - y0 < 8:
@@ -637,6 +696,16 @@ def _read_table(image, vocab, rooms, continued, alternate):
             header_crop = header_crop.resize((header_crop.width * scale, header_crop.height * scale), Image.LANCZOS)
             lesson_header = _tesseract(header_crop, 7).lower()
             header = header or "урок" in lesson_header
+        if not in_table and not header and y0 in hlines[:6] and row_h <= 16:
+            header = _small_table_header(im, vlines, y0, y1)
+            compact_recovery |= header
+        if header and not in_table and row_h <= 16:
+            pos = hlines.index(y0)
+            if pos and 8 <= y0 - hlines[pos - 1] <= 16:
+                box = (vlines[0], hlines[pos - 1], vlines[-1], y0)
+                titles = [_small_line(im, box, scale) for scale in (3, 5)]
+                if titles[0] == titles[1] and title_week(titles[0]):
+                    title = titles[0]
         if not in_table or header or ("недел" in joined and not re.search(r"\d", raw[1] if len(raw) > 1 else "")):
             if "недел" in joined:
                 title = next(t for t in raw if "недел" in t.lower())
@@ -664,6 +733,11 @@ def _read_table(image, vocab, rooms, continued, alternate):
                 recovered = _group_under_cursor(im, (vlines[0], gy0, vlines[1], gy1))
                 if recovered:
                     g, g_ok = recovered, True
+            if not g and row_h <= 16 and gy1 - gy0 <= 100:
+                # У объединённой ячейки «11-Л» на малом масштабе читается как «и-Л».
+                literal = [_small_line(im, (vlines[0], gy0, vlines[1], gy1), k).upper() for k in (6, 8)]
+                if literal[0] == literal[1] and literal[0] in known_groups():
+                    g, g_ok = literal[0], True
         if g:
             group, group_sure = g, g_ok
             group_doubt |= not g_ok  # название группы прочитано криво — строка может быть чьей угодно
@@ -716,15 +790,23 @@ def _read_table(image, vocab, rooms, continued, alternate):
             confirmed_room = _reread_room(im, (vlines[3], y0, vlines[4], y1), rooms, raw[3])
             if confirmed_room:
                 room, room_alts = confirmed_room, [confirmed_room]
+            elif not room and row_h <= 16 and "1-34" in rooms and all(
+                    _small_line(im, (vlines[3], y0, vlines[4], y1), k).casefold() == "актовый" for k in (3, 5)):
+                room, room_alts = "1-34", ["1-34"]
         subject = subject.strip(" |]")
-        subject, s_ok = snap_subject(subject, vocab)
+        study = (not lessons and not time and not room and len(texts) == 4
+                 and texts[1][1] < 0.004 and texts[3][1] < 0.004
+                 and _confirm_self_study(im, (vlines[2], y0, vlines[3], y1), subject))
+        subject, s_ok = (SELF_STUDY, True) if study else snap_subject(subject, vocab)
         if not s_ok:
             confirmed = _reread_legacy_subject(im, (vlines[2], y0, vlines[3], y1), vocab, original=subject)
+            if not confirmed and row_h <= 16:
+                confirmed = _compact_subject(im, (vlines[2], y0, vlines[3], y1), vocab, raw[2])
             if confirmed:
                 subject, s_ok = confirmed, True
         if not subject and texts[2][1] > 0.01:  # в ячейке что-то написано, а прочиталась пустота
             s_ok = False
-        if not lessons and not time:
+        if not lessons and not time and not study:
             review.append("OCR: номера уроков или время не прочитались")
         if len(lessons) >= 7 and lessons[0] == 1:  # «1-8» на мелкой картинке — обычно неверно прочитанное «7-8»
             review.append("Проверка диапазона: длинный диапазон с первого урока")
@@ -740,6 +822,7 @@ def _read_table(image, vocab, rooms, continued, alternate):
                      "room": room, "uncertain": bool(review), "raw": raw, "review": review,
                      "room_alts": room_alts if len(room_alts) > 1 else []})
     return {"ok": in_table and bool(rows), "title": title, "rows": rows,
+            "compact_recovery": bool(compact_recovery),
             # рамка таблицы на картинке: сайт показывает только её, крупно (x0, y0, x1, y1, ширина, высота)
             "box": None if angle else [int(vlines[0]), int(hlines[0]), int(vlines[-1]), int(hlines[-1]), im.width, im.height],
             "deskew_angle": angle,
@@ -873,6 +956,12 @@ def check_with_schedule(tables, date, title="", schedules=None, past=None):
             if r["subject"] == CANCEL and r["lessons"] and not set(r["lessons"]) & have:
                 r["uncertain"] = True
                 r.setdefault("review", []).append("Расписание: ни один отменяемый урок не найден")
+    counts = Counter(r["group"] for t in tables for r in t["rows"])
+    for t in tables:
+        for r in t["rows"]:
+            if r["subject"] == SELF_STUDY and counts[r["group"]] > 1:
+                r["uncertain"] = True
+                r.setdefault("review", []).append("Самоподготовка и другие строки одной группы")
     return tables
 
 
@@ -932,6 +1021,13 @@ def subject_vocab():
                     if re.match(r"^Учебная практика(?:$|[: (])", name):
                         names.add("Учебная практика")
     return sorted(names | set(EXTRA_SUBJECTS))
+
+
+def protect_compact_order(meta, tables):
+    """В мелкой сетке одна ошибка может сдвинуть все группы. Сохраняем картинку для сверки."""
+    if any(t.get("compact_recovery") for t in tables) and (
+            not meta.get("ocr_ok") or meta.get("ocr_uncertain") or meta.get("week_doubt") or meta.get("ocr_group_doubt")):
+        meta.update(ocr_ok=False, ocr_uncertain=True, groups_in_order=[], all_changes={})
 
 
 def retain_previous_on_failure(meta, old):
@@ -1020,6 +1116,7 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
         "groups_in_order": sorted({r["group"] for t in tables for r in t["rows"] if r["group"]}),
         "all_changes": all_changes,
     }
+    protect_compact_order(meta, tables)
     apply_manual(meta)
     retain_previous_on_failure(meta, old)
     if same_images:
@@ -1068,6 +1165,7 @@ def reprocess(out_dir=OUT_DIR, vocab=None, log=print):
                     week_doubt=week_doubt(meta["date"], next((t["title"] for t in tables if t.get("title")), "")),
                     groups_in_order=sorted({r["group"] for t in tables for r in t["rows"] if r["group"]}),
                     all_changes=all_changes)
+        protect_compact_order(meta, tables)
         apply_manual(meta)
         meta.pop('retained_previous', None)
         retain_previous_on_failure(meta, old)

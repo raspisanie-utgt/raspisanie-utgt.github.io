@@ -10,6 +10,26 @@ const schedule = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/data
 const bells = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/data/bells.json"), "utf8"));
 const brief = (ag) => ag.items.map((i) => `${i.startText}-${i.endText} ${i.subject} ${i.room}${i.changed ? " *" : ""}`);
 
+test("день самоподготовки снимает обычные пары только при однозначном распоряжении", () => {
+  const row = { subject: "День самоподготовки", lessons: [], time: null, room: "" };
+  const z = { changes: [row], ocr_ok: true };
+  const day = changes => A.groupDay("2026-10-26", schedule, bells, changes, null);
+  const ag = day(z);
+  assert.deepStrictEqual(ag.items, []);
+  assert.strictEqual(ag.off.reason, row.subject);
+  assert.match(A.shortText(ag, z), /День самоподготовки/);
+  const baseline = brief(day(null));
+  assert.ok(baseline.length > 0);
+  for (const extra of [{ ocr_ok: false }, { ocr_uncertain: true }, { load_failed: true },
+    { retained_previous: true }, { week_doubt: true }, { manual_outdated: true },
+    { ocr_group_doubt: true }, { po_raspisaniyu: true }, { changes: [{ ...row, uncertain: true }] },
+    { changes: [row, { ...row, subject: "Математика" }] }]) {
+    const unsafe = day({ ...z, ...extra });
+    assert.deepStrictEqual(brief(unsafe), baseline);
+    assert.ok(!unsafe.off);
+  }
+});
+
 test("понедельник 26.10 без замен", () => {
   assert.deepStrictEqual(brief(A.build("2026-10-26", schedule, bells, null)), [
     "08:30-09:15 Разговоры о важном ",
@@ -175,6 +195,10 @@ test("сбой OCR: предварительный список, а не под�
   const answer = A.shortText(ag, z);
   assert.ok(answer.startsWith("Актуальные замены не подтверждены. Предварительный список"));
   assert.ok(answer.includes("Математика"));
+  assert.match(A.shortText(ag, { load_failed: true }), /Не удалось загрузить замены/);
+  for (const flag of ["manual_outdated", "retained_previous"]) {
+    assert.ok(A.zamenaForGroup({ocr_ok:true, all_changes:{}, [flag]:true}, "11-А").ocr_uncertain);
+  }
   assert.ok(answer.includes("https://raspisanie-utgt.github.io/"));
   for (const bad of [z, {load_failed:true}, {ocr_ok:true, ocr_uncertain:true}]) {
     const empty = A.shortText({items:[], weekday:4}, bad);

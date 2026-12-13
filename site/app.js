@@ -971,6 +971,9 @@
       } else if (!z.ocr_ok) {
         cls = "warn";
         html = "<strong>Замены опубликованы, но таблицу распознать не удалось</strong>Посмотрите картинку " + where + ".";
+      } else if (ag.off && ag.off.kind === "selfStudy") {
+        cls = "info";
+        html = "<strong>По распоряжению для " + esc(g) + "</strong>Обычных пар нет. " + esc(ag.off.reason) + ".";
       } else if (z.changes.length) {
         cls = "warn";
         html = "<strong>Есть замены для " + esc(g) + "</strong>Расписание ниже уже с их учётом." +

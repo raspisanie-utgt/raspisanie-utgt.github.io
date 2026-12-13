@@ -1,6 +1,6 @@
 // Регрессии из браузерного аудита 10.11.2026: ошибки загрузки, перекрытие шапки,
 // архив, фото и доступность. Подмена HTTP 503 действует только в тестовом браузере.
-const { URL, SHOTS, lastZ, launch, report } = require('./lib');
+const { URL, SHOTS, lastZ, launch, report, openHistory } = require('./lib');
 const path = require('path');
 
 const group = '11-А';
@@ -162,6 +162,26 @@ async function check(browser, name, options, body) {
       if (!result.ok()) return 'история недоступна, HTTP ' + result.status();
       const dates = (await result.json()).days.map(x => x.date);
       return dates.includes(date) ? null : 'последний день ' + date + ' отсутствует в истории';
+    });
+
+    await check(browser, 'archive-quality', {}, async page => {
+      const base = { title: '1-я неделя', images: ['order.png'],
+        groups: { '11-А': [{ lessons: [1, 2], subject: 'Химия', room: '2-7' }] } };
+      await page.route(/\/data\/history\/all\.json(\?|$)/, route => route.fulfill({ json: { days: [
+        { ...base, date: '2026-11-06', quality: 'failed' },
+        { ...base, date: '2026-11-05', quality: 'check' },
+        { ...base, date: '2026-11-04', quality: 'reviewed' },
+      ] } }));
+      await openHistory(page);
+      const entries = page.locator('#historyList details');
+      await entries.first().waitFor({ timeout: 5000 });
+      if (await entries.count() !== 3) return 'в истории не показаны все три состояния';
+      const [failed, checkEntry, reviewed] = await entries.allTextContents();
+      if (!failed.includes('Не удалось прочитать') || failed.includes('Химия') ||
+          !await entries.first().locator('a[href="data/history/img/order.png"]').count()) return 'сбой распознавания показан некорректно';
+      if (!checkEntry.includes('Нужна проверка') || !checkEntry.includes('Химия') ||
+          !checkEntry.includes('Сверьте') || checkEntry.indexOf('Сверьте') > checkEntry.indexOf('Химия')) return 'нет предупреждения перед строками';
+      return reviewed.includes('сверено вручную') && reviewed.includes('Химия') ? null : 'не показана ручная сверка';
     });
 
     // При недоступном оригинале не показывать только сломанную картинку.

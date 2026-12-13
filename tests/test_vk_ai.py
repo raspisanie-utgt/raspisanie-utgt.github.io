@@ -35,6 +35,15 @@ class VisionTests(unittest.TestCase):
         with patch.dict(os.environ, ENV, clear=True), patch.object(vk_ai, "_recognize", side_effect=[first, second]):
             return vk_ai.suggest([], DATE, [2], {"11-А"}, {}, {}, ROOMS)
 
+    def test_self_study_is_a_whole_day_only_when_unambiguous(self):
+        study = dict(ROW, subject="ДЕНЬ САМОПОДГОТОВКИ", lessons=[], room="")
+        rows, errors = self.verify(reading(pages=[[study]]), (1,))
+        self.assertEqual(errors, [])
+        self.assertEqual(rows[0][2], ("11-А", (), "", "День самоподготовки", ""))
+        for field in ({"subject": "Физика"}, {"room": "2-1"}, {"time": "11:00"}, {"lessons": [3]}):
+            self.assertTrue(self.verify(reading(pages=[[dict(study, **field)]]), (1,))[1])
+        self.assertTrue(self.verify(reading(pages=[[study], [ROW]]), (1, 1))[1])
+
     def test_preserves_room_and_positions(self):
         answer = reading()
         rows, problems = self.verify(vk_ai.Reading(answer.model, "```json\n" + answer.text + "\n```", True))

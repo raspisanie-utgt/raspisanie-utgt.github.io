@@ -173,7 +173,7 @@ def date_from_image(path, today=None):
             # На наклонённых и мелких снимках сначала восстанавливаем печатную строку
             # с датой занятий. Дата подписания не заменяет потерянную дату после «на».
             from PIL import ImageOps
-            prepared, _, borders, _, _ = scraper._recover_grid(im.convert("L"))
+            prepared, ink, borders, columns, _ = scraper._recover_grid(im.convert("L"))
             bottom = min(int(prepared.height * 0.5), borders[0]) if borders and borders[0] > 40 else int(prepared.height * 0.5)
             header = ImageOps.autocontrast(prepared.crop((0, 0, prepared.width, bottom)))
             header = header.resize((header.width * 2, header.height * 2), Image.Resampling.LANCZOS)
@@ -184,6 +184,22 @@ def date_from_image(path, today=None):
                 return dates[0], "\n".join(readings)
             if dates[0] and dates[1] and dates[0] != dates[1]:
                 return None, "\n".join(readings)
+            # В мелкой печати жирная строка над датой иногда принимается за границу сетки.
+            # Берём только полосу до подтверждённой линейки, без строк самих замен.
+            if len(columns) == 5 and borders and prepared.width < 800:
+                left, right = columns[0], columns[-1]
+                rule = next((y for y in borders[:6] if 40 < y < prepared.height // 2 and
+                             ink[y, left:right].mean() >= 0.9 and
+                             all(ink[y:y + 8, x].mean() >= 0.75 for x in (left, right))), None)
+                if rule and rule > bottom:
+                    band = prepared.crop((0, max(0, rule - 46), prepared.width, rule))
+                    lines = [scraper._tesseract(ImageOps.expand(band.resize(
+                        (band.width * k, band.height * k), Image.Resampling.LANCZOS), 12, 255), 6) for k in (3, 5)]
+                    found = [date_from_text(line, today, strict=True) for line in lines]
+                    if found[0] and found[0] == found[1] and all(d in (None, found[0]) for d in dates):
+                        return found[0], "\n".join(lines)
+                    if any(found):
+                        return None, "\n".join(lines)
     return date_from_text(whole_text, today), whole_text
 
 
