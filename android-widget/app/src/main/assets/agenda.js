@@ -175,8 +175,15 @@
   function build(date, schedule, bells, zamena) {
     var wd = isoWeekday(date);
     var week = weekNumber(date, schedule, zamena);
+    var changes = (zamena && zamena.changes) || [];
+    var orderRows = changes.filter(function (c) { return !c.event; });
+    var only = orderRows.length === 1 && orderRows[0];
+    var selfStudy = only && only.subject === "День самоподготовки" && !only.uncertain &&
+      Array.isArray(only.lessons) && !only.lessons.length && !only.time && !only.room &&
+      zamena.ocr_ok === true && !zamena.ocr_uncertain && !zamena.load_failed && !zamena.retained_previous &&
+      !zamena.week_doubt && !zamena.ocr_group_doubt && !zamena.manual_outdated && !zamena.po_raspisaniyu;
     var byLesson = {};
-    (schedule.days[String(wd)] || []).forEach(function (b, i) {
+    (selfStudy ? [] : schedule.days[String(wd)] || []).forEach(function (b, i) {
       if (b.week && b.week !== week) return;
       b.lessons.forEach(function (n) {
         byLesson[n] = { subject: b.subject, teacher: b.teacher, room: b.room, block: "b" + i, changed: false };
@@ -184,7 +191,6 @@
     });
 
     var cancelled = [], extra = [];
-    var changes = (zamena && zamena.changes) || [];
     changes.forEach(function (c, i) {
       // строка со временем вместо урока («8-30»): в понедельник до первой пары — это «Разговоры о важном»
       // (урок 0) — меняем их кабинет или отменяем их, а не добавляем вторую карточку
@@ -265,8 +271,10 @@
 
     // Отменённые уроки, которые потом заменили другим предметом, отменой не считаем
     cancelled = mergeCancelled(cancelled.filter(function (c) { return !byLesson[c.n]; }), bells, wd);
-    return applyManualCorrections({ date: date, weekday: wd, week: week, items: items, cancelled: cancelled,
-      changed: cancelled.length > 0 || items.some(function (i) { return i.changed || i.maybeCancel; }) },zamena,bells);
+    var agenda = applyManualCorrections({ date: date, weekday: wd, week: week, items: items, cancelled: cancelled,
+      changed: selfStudy || cancelled.length > 0 || items.some(function (i) { return i.changed || i.maybeCancel; }) },zamena,bells);
+    if (selfStudy) agenda.off = { kind: "selfStudy", reason: only.subject, until: date };
+    return agenda;
   }
 
   function mergeCancelled(list, bells, wd) {
@@ -341,13 +349,21 @@
   function zamenaForGroup(z, group) {
     if (!z || z.load_failed) return z || null;
     var all = z.all_changes, mine = all ? (all[group] || []) : [];
+    // Уверенно относим ошибку только к чужой группе, когда она отмечена в её строке.
+    // Общий флаг без таких строк мог появиться из-за неполного разбора таблицы.
+    var unscoped = z.ocr_uncertain && !Object.keys(all || {}).some(function (g) {
+      return Array.isArray(all[g]) && all[g].some(function (c) { return c && c.uncertain; });
+    });
+    var missingRows = !z.po_raspisaniyu && !mine.length &&
+      Array.isArray(z.groups_in_order) && z.groups_in_order.indexOf(group) >= 0;
     return Object.assign({}, z, {
       changes: mine,
       manual_group: group,
       manual_corrections: (z.manual_corrections || {})[group] || [],
       // не по всем строкам распознана группа (или название группы прочитано криво — строка может быть чьей угодно),
       // номер недели под сомнением, или в файле нет разбивки по группам
-      ocr_uncertain: !all || !!all["?"] || !!z.ocr_group_doubt || !!z.week_doubt || mine.some(function (c) { return c.uncertain; })
+      ocr_uncertain: !all || !!all["?"] || !!z.ocr_group_doubt || !!z.week_doubt || !!z.manual_outdated ||
+        !!z.retained_previous || !!unscoped || missingRows || mine.some(function (c) { return c.uncertain; })
     });
   }
 
@@ -355,7 +371,7 @@
   // после конца семестра (validTo — data/groups/index.json: valid_to) — ничего (ag.expired)
   function groupDay(date, schedule, bells, z, off, validTo) {
     var ag = build(date, off ? Object.assign({}, schedule, { days: {} }) : schedule, bells, z);
-    ag.off = off || null;
+    ag.off = ag.off || off || null;
     if (off && !(z && z.changes && z.changes.length)) { ag.items = []; ag.cancelled = []; }
     if (validTo && date > validTo) { ag.items = []; ag.cancelled = []; ag.expired = true; }
     return ag;
@@ -383,7 +399,8 @@
     if (unverified) {
       var warning = "Актуальные замены не подтверждены. ";
       if (!parts.length) return warning + "По доступным данным занятия не отображаются, но это не подтверждает отмену пар. Проверьте распоряжение: https://raspisanie-utgt.github.io/";
-      return warning + "Предварительный список (может быть неполным): " + parts.join(", ") + ". Замены распознаны неуверенно — сверьтесь с картинкой на сайте: https://raspisanie-utgt.github.io/";
+      var reason = z.load_failed ? "Не удалось загрузить замены. Проверьте сайт" : "Замены распознаны неуверенно — сверьтесь с картинкой на сайте";
+      return warning + "Предварительный список (может быть неполным): " + parts.join(", ") + ". " + reason + ": https://raspisanie-utgt.github.io/";
     }
     if (!parts.length) return "пар нет" + (ag.off ? " — " + ag.off.reason : ag.weekday === 7 ? " — воскресенье" : "") + ".";
     return parts.join(", ") + ".";

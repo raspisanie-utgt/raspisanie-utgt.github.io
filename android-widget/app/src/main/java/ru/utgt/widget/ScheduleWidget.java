@@ -38,15 +38,18 @@ public class ScheduleWidget extends AppWidgetProvider {
   v.removeAllViews(R.id.items);v.setViewVisibility(R.id.pager,View.GONE);
   long last=p.getLong("last_success",0);boolean stale=p.getBoolean("offline",true)||System.currentTimeMillis()-last>3*3600000L;
   String status="Нет обновлений · сохранённые данные";
-  if(last>0){SimpleDateFormat f=new SimpleDateFormat("dd.MM HH:mm",Locale.forLanguageTag("ru"));f.setTimeZone(TimeZone.getTimeZone("Europe/Moscow"));status=(stale?"⚠ Нет свежих данных · ":"Обновлено ")+f.format(new Date(last));}
+  long bundled=Store.bundledAt(c);
+  if(bundled>last)stale=true;
+  if(last>0||bundled>0){SimpleDateFormat f=new SimpleDateFormat("dd.MM HH:mm",Locale.forLanguageTag("ru"));f.setTimeZone(TimeZone.getTimeZone("Europe/Moscow"));status=(bundled>last?"⚠ Снимок из APK · ":stale?"⚠ Нет свежих данных · ":"Обновлено ")+f.format(new Date(Math.max(last,bundled)));}
   try{
    JSONObject a=Engine.day(c,group,p.getInt(k+"lang",0),today);
    JSONArray countdown=a.optJSONArray("countdown");
    v.setTextViewText(R.id.date,a.optString("caption")+" · "+a.optInt("week")+" неделя"+(!compact&&countdown!=null&&countdown.length()>0?"\n"+countdown.optJSONObject(0).optString("short"):""));
    String badge=WidgetPresentation.substitutions(a.optBoolean("hasOrder"),a.optBoolean("hasChanges"),a.optBoolean("uncertain"),a.optBoolean("expired"));
    if(stale||a.optBoolean("sourceStale")){
+    if(!a.optBoolean("hasOrder")&&!a.optBoolean("expired"))badge="⚠ Замены не проверены";
     badge+=" · сохранённые данные";
-    if(compact)badge=a.optBoolean("uncertain")?"⚠ Замены не проверены":a.optBoolean("expired")?"⚠ Обновите расписание":a.optBoolean("hasChanges")?"С заменами · сохранено":a.optBoolean("hasOrder")?"Без замен · сохранено":"Нет приказа · сохранено";
+    if(compact)badge=a.optBoolean("uncertain")?"⚠ Замены не проверены":a.optBoolean("expired")?"⚠ Обновите расписание":a.optBoolean("hasChanges")?"С заменами · сохранено":a.optBoolean("hasOrder")?"Без замен · сохранено":"⚠ Замены не проверены";
    }
    v.setTextViewText(R.id.substitutions,badge);v.setTextColor(R.id.substitutions,a.optBoolean("uncertain")||stale||a.optBoolean("sourceStale")?0xffc48a33:a.optBoolean("hasChanges")?(dark?0xff72cfaf:0xff19765c):muted);
    JSONArray items=a.getJSONArray("items");int count=WidgetPresentation.capacity(height,c.getResources().getConfiguration().fontScale,items.length());
@@ -58,7 +61,14 @@ public class ScheduleWidget extends AppWidgetProvider {
     RemoteViews r=row(c,(changed?"• ":"")+sub,item.optString("startText")+"–"+item.optString("endText")+" · "+WidgetPresentation.room(item.optString("room"),item.optBoolean("roomUnspecified"),item.optJSONObject("event")!=null||sub.toLowerCase(java.util.Locale.ROOT).startsWith("мероприятие"))+(item.optBoolean("maybeCancel")?" · возможно отменена":item.optBoolean("uncertain")?" · сверить замену":""),fg,muted,tiny);
     int[] colors={0xff5b7cfa,0xff23a597,0xffa277db,0xffe6a246};r.setInt(R.id.strip,"setBackgroundColor",changed?0xffe59c38:colors[Math.floorMod(sub.hashCode(),4)]);v.addView(R.id.items,r);
    }
-   if(items.length()==0)v.addView(R.id.items,row(c,a.optBoolean("expired")?"Нужно расписание нового семестра":"Сегодня пар нет",a.optJSONObject("off")!=null?a.optJSONObject("off").optString("reason"):"Откройте сайт для подробностей",fg,muted,tiny));
+   if(items.length()==0){
+    JSONObject off=a.optJSONObject("off");
+    boolean saved=stale||a.optBoolean("sourceStale");
+    boolean study=off!=null&&"selfStudy".equals(off.optString("kind"))&&!a.optBoolean("uncertain")&&!a.optBoolean("expired");
+    String title=a.optBoolean("expired")?"Нужно расписание нового семестра":study?"День самоподготовки":a.optBoolean("uncertain")?"Пары не подтверждены":saved?"В сохранённом расписании пар нет":"Сегодня пар нет";
+    String note=study?(saved?"По сохранённому распоряжению":"По распоряжению"):off!=null?off.optString("reason"):"Откройте сайт для подробностей";
+    v.addView(R.id.items,row(c,title,note,fg,muted,tiny));
+   }
    if(items.length()>count){
     v.setViewVisibility(R.id.pager,View.VISIBLE);v.setTextViewText(R.id.position,(start+1==end?String.valueOf(end):(start+1)+"–"+end)+" из "+items.length());
     for(int step:new int[]{-1,1}){int view=step<0?R.id.previous:R.id.next;boolean enabled=step<0?start>0:end<items.length();v.setBoolean(view,"setEnabled",enabled);v.setTextColor(view,enabled?fg:muted);
