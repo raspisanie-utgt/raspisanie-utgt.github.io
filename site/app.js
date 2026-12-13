@@ -1336,14 +1336,24 @@
         (first ? " — первое сохранённое распоряжение на " + esc(C.dayMonth(first)) : "") +
         ". Более ранних замен здесь нет.</span>" + (h.days.length
           ? h.days.length + " " + C.plural(h.days.length, "распоряжение", "распоряжения", "распоряжений") +
-            ". Нажмите на день, чтобы раскрыть." + (mine ? " Группа " + esc(mine) + " выделена." : "")
+            ". Здесь показаны распоряжения. Дополнительные правки владельца видны в расписании." +
+            (mine ? " Группа " + esc(mine) + " выделена." : "")
           : "Архив пока пуст.");
       $("historyList").innerHTML = h.days.map(function (day) {
-        var wd = A.isoWeekday(day.date), names = Object.keys(day.groups);
+        var failed = day.quality === "failed";
+        var wd = A.isoWeekday(day.date), names = failed ? [] : Object.keys(day.groups);
+        var check = day.quality === "check" || names.some(function (g) {
+          return g === "?" || day.groups[g].some(function (r) { return r.uncertain; });
+        });
         names.sort(function (a, b) { return (b === mine) - (a === mine) || a.localeCompare(b, "ru"); });
         var week = (day.title.match(/[12]\s*-?\s*я\s+неделя/i) || [""])[0];
         var count = day.po_raspisaniyu ? "занятия по расписанию" : names.length + " " + C.plural(names.length, "группа", "группы", "групп") +
           (mine && day.groups[mine] ? " · есть " + mine : "");
+        if (failed) count = "Не удалось прочитать";
+        else if (check) count = "Нужна проверка";
+        else if (day.quality === "reviewed") count += " · сверено вручную";
+        var note = failed ? "Распоряжение не удалось прочитать полностью. Список замен не подтверждён." :
+          check ? "В распознанном тексте возможны ошибки. Сверьте строки с распоряжением." : "";
         var rows = names.map(function (g) {
           return day.groups[g].map(function (r, k) {
             var ls = r.lessons || [], cancel = r.subject === A.CANCEL;
@@ -1352,16 +1362,18 @@
             return '<tr class="' + (g === mine ? "mine" : "") + (k === 0 ? " first" : "") + '"><td class="g">' + (k === 0 ? esc(g === "?" ? "группа?" : g) : "") +
               '</td><td class="u">' + esc(when) + (t ? "<small>" + fromMinutes(t.start) + "</small>" : "") + "</td>" +
               '<td class="s' + (cancel ? " cancel" : "") + '">' + (cancel ? "Отменено" : esc(nice(r.subject))) +
-              (r.uncertain ? ' <span class="tag">?</span>' : "") + '</td><td class="r">' + esc(r.room || "") + "</td></tr>";
+              (r.uncertain ? ' <span class="tag">Проверить</span>' : "") + '</td><td class="r">' + esc(r.room || "") + "</td></tr>";
           }).join("");
         }).join("");
         var imgs = (day.images || []).map(function (f) {
           return '<a href="data/history/img/' + esc(f) + '" target="_blank" rel="noopener">картинка распоряжения</a>';
         }).join(" · ");
         return '<details class="hday"><summary><strong>' + esc(A.humanDate(day.date)) + "</strong>" +
-          (week ? " <small>" + esc(week) + "</small>" : "") + '<span class="cnt">' + esc(count) + "</span></summary>" +
+          (week && !failed ? " <small>" + esc(week) + "</small>" : "") + '<span class="cnt">' + esc(count) + "</span></summary>" +
+          (note ? '<p class="himg">⚠ ' + esc(note) + "</p>" : "") +
+          (note && imgs ? '<p class="himg">' + imgs + "</p>" : "") +
           (rows ? '<table><thead><tr><th>Группа</th><th>Урок</th><th>Дисциплина</th><th>Ауд.</th></tr></thead><tbody>' + rows + "</tbody></table>" : "") +
-          (imgs ? '<p class="himg">' + imgs + "</p>" : "") + "</details>";
+          (!note && imgs ? '<p class="himg">' + imgs + "</p>" : "") + "</details>";
       }).join("");
     }).catch(function () { $("historyHint").textContent = "Не удалось загрузить историю."; });
   }

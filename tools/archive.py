@@ -26,6 +26,9 @@ FIELDS = ("title", "po_raspisaniyu", "ocr_ok", "ocr_uncertain", "fetched_at", "f
 def record(meta):
     rec = {k: meta.get(k) for k in FIELDS}
     rec["images"] = [i["file"] for i in meta.get("images", [])]
+    for k in ("retained_previous", "week_doubt", "ocr_group_doubt", "manual_outdated", "checked_by_hand"):
+        if meta.get(k):
+            rec[k] = True  # Never copy the operator's private review note.
     return rec
 
 

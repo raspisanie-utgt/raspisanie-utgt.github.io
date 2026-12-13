@@ -92,8 +92,17 @@ def write_history(out_dir):
         d = days[date]
         groups = {g: [{k: r.get(k) for k in ("lessons", "time", "subject", "room", "uncertain")} for r in rows]
                   for g, rows in (d.get("all_changes") or {}).items() if rows}
+        quality = "read"
+        if d.get("retained_previous") or (not d.get("po_raspisaniyu") and (not d.get("ocr_ok") or not groups)):
+            # Rows retained for recovery belong to an older version of the order.
+            groups, quality = {}, "failed"
+        elif ("?" in groups or any(d.get(k) for k in ("ocr_uncertain", "week_doubt", "ocr_group_doubt", "manual_outdated"))
+              or any(r["uncertain"] for rows in groups.values() for r in rows)):
+            quality = "check"
+        elif d.get("checked_by_hand"):
+            quality = "reviewed"
         hist.append({"date": date, "title": d.get("title") or "", "po_raspisaniyu": bool(d.get("po_raspisaniyu")),
-                     "images": d.get("images") or [], "groups": groups})
+                     "images": d.get("images") or [], "groups": groups, "quality": quality})
     (out_dir / "all.json").write_text(json.dumps({"days": hist}, ensure_ascii=False, separators=(",", ":")),
                                       encoding="utf-8")
     img = ROOT / "data" / "archive" / "img"
