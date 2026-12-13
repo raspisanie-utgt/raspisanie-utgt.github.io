@@ -1,6 +1,8 @@
 from pathlib import Path
+import shutil
 
 import numpy as np
+import pytest
 from PIL import Image
 
 import scraper
@@ -51,3 +53,24 @@ def test_room_slash_spacing_is_not_a_reading_disagreement():
     assert scraper.snap_room('1-14/2-7', known) == '1-14 / 2-7'
     assert scraper.snap_room('1-14 /9-99', known) == '1-14 /9-99'
     assert scraper.snap_room('1-14 12-18', known) == '1-14 12-18'
+
+
+def test_tiny_hall_needs_matching_reads(monkeypatch):
+    readings = iter(['актовый', '2-18'])
+    monkeypatch.setattr(scraper, 'read_binary_cell', lambda *args: next(readings))
+    monkeypatch.setattr(scraper, '_small_line', lambda *args: 'неясно')
+    assert not scraper._confirm_hall(Image.new('L', (60, 12), 255), (0, 0, 59, 11), True)
+
+
+@pytest.mark.skipif(not shutil.which('tesseract'), reason='нет tesseract')
+def test_small_order_93_time_lesson_range_and_room():
+    # First three printed rows. Do not mix in the later message on the dress code.
+    with Image.open(Path(__file__).parent / 'fixtures/order93.png') as source:
+        image = source.convert('L').crop((0, 161, source.width, 215))
+    table = scraper._read_table(image, scraper.subject_vocab(), scraper.known_rooms(), False, False)
+    assert table['ok'] and table['compact_recovery']
+    assert [(r['group'], r['time'], r['lessons'], r['room']) for r in table['rows']] == [
+        ('11-П', '09:00', [], '1-34'),
+        ('11-П', None, [3, 4], '2-18'),
+        ('11-П', None, [7, 8, 9, 10], '1-28'),
+    ]

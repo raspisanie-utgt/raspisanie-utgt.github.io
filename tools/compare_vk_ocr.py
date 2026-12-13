@@ -39,6 +39,10 @@ def printed_rows(reference):
     """Score only the photo. The live timetable also contains messages from class representatives."""
     groups = reference["all_changes"].copy()
     hashes = [i.get("sha1") for i in reference["images"]]
+    if hashes == ["dbb9ac0bd2f03cc1398c3f70f646c81c2d326f74"]:  # №82 before the study office clarified the module
+        # The photo repeats the 21-А module for 21-С. Only the later message changes it to 01.01.
+        groups["21-С"] = [dict(row, subject=groups["21-А"][0]["subject"]) if row["lessons"] == [5, 6]
+                          else row for row in groups["21-С"]]
     if hashes == ["efbd61fc2a8b1a39b122d236ac2a7a168d68ce4e"]:  # №91 before the later move
         groups["31-П"] = [dict(lessons=[], time="08:30", subject="Разговоры о важном", room="2-7"),
                           next(row for row in groups["31-П"] if row["lessons"] == [7, 8])]
