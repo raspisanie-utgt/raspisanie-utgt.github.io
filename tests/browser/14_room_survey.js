@@ -41,9 +41,29 @@ async function probe(browser, width) {
     await p.locator('#list .lesson, #list .empty').first().waitFor();
     assert.equal(await p.locator('#roomSurvey').isVisible(), false, 'visitors from another home group are not asked');
     await p.evaluate(() => localStorage.setItem('utgt-home-group', '21-С'));
+    if (width === 360) {
+      await p.route('**/data/groups/21s.json', r => r.fulfill({
+        json: schedule, headers: { 'X-Utgt-Saved': '1' }
+      }), { times: 1 });
+    }
     await p.reload();
     await p.locator('#list .lesson, #list .empty').first().waitFor();
     const panel = p.locator('#roomSurvey');
+    if (width === 360) {
+      const saved = () => p.locator('#netBtn').getAttribute('aria-label');
+      assert.equal(await panel.isVisible(), false, 'do not ask from an offline copy');
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      await p.route('**/data/groups/21s.json', async r => { await gate; await readGroup(r); }, { times: 1 });
+      try {
+        await Promise.all([p.waitForRequest('**/data/groups/21s.json', { timeout: 5000 }),
+          p.evaluate(() => window.dispatchEvent(new Event('online')))]);
+        assert.match(await saved(), /сохран[её]н/i, 'a newer index is not a newer group file');
+        assert.equal(await panel.isVisible(), false, 'still waiting for the group file');
+      } finally { release(); }
+      await panel.waitFor({ timeout: 5000 });
+      assert.doesNotMatch(await saved(), /сохран[её]н/i);
+    }
     const open = () => panel.locator('#roomSurveyOpen').click();
     const submit = panel.getByRole('button', { name: 'Отправить' });
     await open();
