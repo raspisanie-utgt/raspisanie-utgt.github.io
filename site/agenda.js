@@ -349,6 +349,13 @@
   function zamenaForGroup(z, group) {
     if (!z || z.load_failed) return z || null;
     var all = z.all_changes, mine = all ? (all[group] || []) : [];
+    // Уверенно относим ошибку только к чужой группе, когда она отмечена в её строке.
+    // Общий флаг без таких строк мог появиться из-за неполного разбора таблицы.
+    var unscoped = z.ocr_uncertain && !Object.keys(all || {}).some(function (g) {
+      return Array.isArray(all[g]) && all[g].some(function (c) { return c && c.uncertain; });
+    });
+    var missingRows = !z.po_raspisaniyu && !mine.length &&
+      Array.isArray(z.groups_in_order) && z.groups_in_order.indexOf(group) >= 0;
     return Object.assign({}, z, {
       changes: mine,
       manual_group: group,
@@ -356,7 +363,7 @@
       // не по всем строкам распознана группа (или название группы прочитано криво — строка может быть чьей угодно),
       // номер недели под сомнением, или в файле нет разбивки по группам
       ocr_uncertain: !all || !!all["?"] || !!z.ocr_group_doubt || !!z.week_doubt || !!z.manual_outdated ||
-        !!z.retained_previous || mine.some(function (c) { return c.uncertain; })
+        !!z.retained_previous || !!unscoped || missingRows || mine.some(function (c) { return c.uncertain; })
     });
   }
 

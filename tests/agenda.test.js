@@ -196,9 +196,15 @@ test("сбой OCR: предварительный список, а не под�
   assert.ok(answer.startsWith("Актуальные замены не подтверждены. Предварительный список"));
   assert.ok(answer.includes("Математика"));
   assert.match(A.shortText(ag, { load_failed: true }), /Не удалось загрузить замены/);
-  for (const flag of ["manual_outdated", "retained_previous"]) {
+  for (const flag of ["manual_outdated", "retained_previous", "ocr_uncertain"]) {
     assert.ok(A.zamenaForGroup({ocr_ok:true, all_changes:{}, [flag]:true}, "11-А").ocr_uncertain);
   }
+  const partial={ocr_ok:true,ocr_uncertain:true,all_changes:{"21-С":[{uncertain:true}]}};
+  assert.equal(A.zamenaForGroup(partial,"11-А").ocr_uncertain,false);
+  assert.equal(A.zamenaForGroup(partial,"21-С").ocr_uncertain,true);
+  assert.ok(A.zamenaForGroup({...partial,groups_in_order:["21-С","11-А"]},"11-А").ocr_uncertain);
+  assert.ok(A.zamenaForGroup({...partial,all_changes:{"11-А":[{uncertain:false}]}},"11-А").ocr_uncertain);
+  assert.equal(A.zamenaForGroup({ocr_ok:true,all_changes:{},groups_in_order:[],manual_corrections:{}},"11-А").ocr_uncertain,false);
   assert.ok(answer.includes("https://raspisanie-utgt.github.io/"));
   for (const bad of [z, {load_failed:true}, {ocr_ok:true, ocr_uncertain:true}]) {
     const empty = A.shortText({items:[], weekday:4}, bad);
