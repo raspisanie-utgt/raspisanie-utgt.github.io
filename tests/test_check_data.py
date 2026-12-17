@@ -59,3 +59,14 @@ def test_order_only_titles_are_exact_and_missing_venue_is_only_for_an_event(tmp_
     assert sum('странный кабинет' in w for w in warnings) == 1
     assert any('незнакомые слова' in w and 'Меропоиятие' in w for w in warnings)
     assert any('распознано неуверенно' in w for w in warnings)
+
+
+def test_history_reports_just_the_missing_scan(tmp_path, monkeypatch):
+    from tools import archive
+    monkeypatch.setattr(check_data, "DATA", tmp_path)
+    img = tmp_path / "archive/img"
+    img.mkdir(parents=True)
+    (img / "one.png").write_bytes(b"existing")
+    archive.write_month(img.parent / "2026-11.json.gz", {"2026-11-07": {"images": ["one.png", "two.png"]}})
+    warnings = check_data.check_archive_images()
+    assert len(warnings) == 1 and "2026-11-07" in warnings[0] and "two.png" in warnings[0]

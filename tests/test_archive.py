@@ -35,6 +35,19 @@ def test_same_data_same_file(tmp_path):
     assert logs == [] and (a / "2026-10.json.gz").read_bytes() == before
 
 
+def test_missing_scan_is_recovered_if_uploaded_after_the_table(tmp_path):
+    z, a = setup(tmp_path)
+    original = z / "2026-10-27-1.png"
+    delayed = original.rename(tmp_path / original.name)
+    archive.update(z, a)
+    before = (a / "2026-10.json.gz").read_bytes()
+    assert not (a / "img" / original.name).exists()
+    delayed.rename(original)
+    archive.update(z, a)
+    assert (a / "img" / original.name).stat().st_size > 0
+    assert (a / "2026-10.json.gz").read_bytes() == before
+
+
 def test_old_days_stay_after_site_cleanup(tmp_path):
     z, a = setup(tmp_path)
     archive.update(z, a, log=lambda *_: None)

@@ -7,6 +7,7 @@
 один кабинет у двух пар, преподаватель в двух местах).
 """
 import datetime as dt
+import gzip
 import json
 import re
 import sys
@@ -188,6 +189,19 @@ def check_zameny(groups, subjects):
     return errors, warnings
 
 
+def check_archive_images():
+    warnings = []
+    archive = DATA / "archive"
+    for path in sorted(archive.glob("????-??.json.gz")):
+        days = json.loads(gzip.decompress(path.read_bytes()))
+        for date, order in days.items():
+            for name in order.get("images", []):
+                image = archive / "img" / name
+                if not image.is_file() or not image.stat().st_size:
+                    warnings.append(f"архив {date}: отсутствует картинка распоряжения {name}")
+    return warnings
+
+
 def main():
     groups = load_groups()
     staff_file = DATA / "teachers.json"
@@ -200,6 +214,7 @@ def main():
     ze, zw = check_zameny(groups, subjects)
     errors += ze
     warnings += zw
+    warnings += check_archive_images()
     for e in errors:
         print("ОШИБКА:", e)
     for w in warnings:
