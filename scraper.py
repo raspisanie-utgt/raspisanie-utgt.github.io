@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import difflib
 import hashlib
+import io
 import json
 import re
 import subprocess
@@ -1186,16 +1187,22 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
     now = dt.datetime.now(TZ)
     same_images = bool(old and [i["sha1"] for i in old["images"]] == [i["sha1"] for i in images])
     if same_images and not ocr_retry_due(old, now):
-        log(f"{date}: без изменений")
-        return False
+        # После оборванной записи хеши в JSON верны, а самого скана может не быть.
+        restored = False
+        for i, (img, blob) in enumerate(zip(old["images"], blobs), 1):
+            if img.get("file") in (f"{date}-{i}.png", f"{date}-{i}.jpg") and not matching_originals(out_dir, [img]):
+                write_atomic(out_dir / img["file"], blob)
+                restored = True
+        log(f"{date}: восстановлены исходные картинки" if restored else f"{date}: без изменений")
+        return restored
     if same_images:
         log(f"{date}: повторное распознавание после сбоя OCR")
 
+    # Не подменяем опубликованные сканы, пока не удалось открыть все страницы.
     tables = []
     for img, blob in zip(images, blobs):
-        write_atomic(out_dir / img["file"], blob)
         # шапка уже нашлась на предыдущей картинке дня — эта может быть продолжением таблицы без шапки
-        t = ocr_table(out_dir / img["file"], vocab, continued=any(x.get("in_table") for x in tables),
+        t = ocr_table(io.BytesIO(blob), vocab, continued=any(x.get("in_table") for x in tables),
                       alternate=same_images)
         if t.get("box"):
             img["table"] = t["box"]
@@ -1240,7 +1247,10 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
                     meta[key] = old[key]
             meta["ocr_uncertain"] = True
             meta["retained_previous"] = True
-    write_atomic(meta_path, json.dumps(meta, ensure_ascii=False, indent=1))
+    payload = json.dumps(meta, ensure_ascii=False, indent=1)
+    for img, blob in zip(images, blobs):
+        write_atomic(out_dir / img["file"], blob)
+    write_atomic(meta_path, payload)
     log(f"{date}: {len(images)} картинок, групп с заменами {len(all_changes)}, ocr_ok={meta['ocr_ok']}")
     return True
 

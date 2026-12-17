@@ -135,11 +135,37 @@ def test_process_block_writes_json_and_skips_unchanged(tmp_path):
     assert (tmp_path / "2026-10-24-1.png").read_bytes() == png
     # та же картинка — повторно не распознаём и файл не трогаем
     assert not scraper.process_block(block, Session(), scraper.subject_vocab(), tmp_path, logs.append)
+    original_json = (tmp_path / "2026-10-24.json").read_bytes()
+    (tmp_path / "2026-10-24-1.png").write_bytes(b"interrupted download")
+    assert scraper.process_block(block, Session(), scraper.subject_vocab(), tmp_path, logs.append)
+    assert (tmp_path / "2026-10-24-1.png").read_bytes() == png
+    assert (tmp_path / "2026-10-24.json").read_bytes() == original_json
     import datetime as dt
     scraper.write_index(tmp_path, today=dt.date(2026, 10, 26))
     assert json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))["days"] == ["2026-10-24"]
     scraper.write_index(tmp_path, today=dt.date(2026, 12, 1))  # старше 21 дня — удаляется
     assert not (tmp_path / "2026-10-24.json").exists()
+
+
+def test_invalid_second_image_does_not_replace_published_order(tmp_path):
+    from io import BytesIO
+    from types import SimpleNamespace
+    from PIL import Image, UnidentifiedImageError
+
+    previous = (FIX / "24.10.2026.png").read_bytes()
+    (tmp_path / "2026-10-24-1.png").write_bytes(previous)
+    (tmp_path / "2026-10-24.json").write_bytes(b'{"images":[{"sha1":"old"}]}')
+    buf = BytesIO()
+    Image.new("L", (200, 300), 255).save(buf, "PNG")
+    contents = iter([buf.getvalue(), b"<html>temporary error</html>"])
+    session = SimpleNamespace(get=lambda *a, **kw: SimpleNamespace(
+        content=next(contents), raise_for_status=lambda: None))
+    block = {"date": "2026-10-24", "images": ["page-1", "page-2"]}
+    with pytest.raises(UnidentifiedImageError):
+        scraper.process_block(block, session, [], tmp_path)
+    assert (tmp_path / "2026-10-24-1.png").read_bytes() == previous
+    assert not (tmp_path / "2026-10-24-2.png").exists()
+    assert (tmp_path / "2026-10-24.json").read_bytes() == b'{"images":[{"sha1":"old"}]}'
 
 
 def test_parse_page_po_raspisaniyu():
