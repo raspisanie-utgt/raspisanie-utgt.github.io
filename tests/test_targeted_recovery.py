@@ -10,6 +10,36 @@ VOCAB = ['Иностранный язык (английский)', 'Иностр
 PAIR = 'Иностранный язык (английский) / Иностранный язык (немецкий)'
 
 
+@pytest.mark.parametrize("second,accepted", [
+    ("Иностранный язык (немецкий/английский)", True),
+    ("Иностранный язык (английский/немецкий)", False),
+    ("Иностранный язык (немецкий)", False),
+    ("Иностранный язык (немепкий/английский)", False),
+])
+def test_tiny_language_row_requires_two_ordered_readings(monkeypatch, second, accepted):
+    correct = "Иностранный язык (немецкий/английский)"
+    raw = "Иностранный язык (немепкий/английский)"
+    box = (152, 358, 605, 373)
+    monkeypatch.setattr(scraper, "_small_line", lambda im, box, k, psm: correct if k == 4 else second)
+    result = scraper._compact_subject(None, box, VOCAB, raw)
+    assert result == (" / ".join(VOCAB[1::-1]) if accepted else None)
+    for other in ("Иностранный язык (английский/немецкий)", "Иностранный язык (французский/английский)",
+                  "Иностранный язык (немецкий английский)", "Химия / Физика"):
+        assert scraper._compact_subject(None, box, VOCAB, other) is None
+
+
+def test_order98_compact_language_cell():
+    import shutil
+    from pathlib import Path
+    if not shutil.which("tesseract"):
+        pytest.skip("нет tesseract")
+    with Image.open(Path(__file__).parent / "fixtures/order98.png") as original:
+        image = original.convert("L")
+    value = scraper._compact_subject(image, (152, 358, 605, 373), VOCAB,
+                                     "Иностранный язык (немепкий/английский)")
+    assert value == "Иностранный язык (немецкий) / Иностранный язык (английский)"
+
+
 @pytest.mark.parametrize('separator', ['/', ':', ';', '|'])
 def test_two_literal_known_languages_preserve_both_subgroups(separator):
     text = f'Иностранный язык (английский {separator} немецкий)'

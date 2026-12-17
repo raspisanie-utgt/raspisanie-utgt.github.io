@@ -140,6 +140,11 @@ def check_schedules(groups, staff):
 def check_zameny(groups, subjects):
     errors, warnings = [], []
     known = set(subjects)
+    # Эти строки встречаются только в распоряжениях. Не добавляем их слова в общий
+    # словарь, чтобы опечатки и похожие неподтверждённые названия по-прежнему проверялись.
+    events = {"Мероприятие", "Мероприятие (парадная форма)", "Мероприятие (история, парадная форма)"}
+    order_titles = events | {"Отменить", "Разговоры о важном", "День самоподготовки",
+                             "МДК.03.01 Технологии ремонтно-регулировочных работ устройств и приборов систем СЦБ и ЖАТ"}
     calendar = DATA / 'calendar.json'
     if calendar.exists():
         periods = json.loads(calendar.read_text(encoding='utf-8')).get('groups', {})
@@ -171,11 +176,12 @@ def check_zameny(groups, subjects):
             if g == "?":
                 warnings.append(f"замены {d}: {len(rows)} строк без распознанной группы")
             for r in rows:
-                if r.get("room") and not room_ok(r["room"]):
+                pending_venue = r["subject"] in events and r.get("room") == "Место уточнить"
+                if r.get("room") and not pending_venue and not room_ok(r["room"]):
                     warnings.append(f"замены {d} {g}: странный кабинет «{r['room']}»")
                 if r.get("uncertain"):
                     warnings.append(f"замены {d} {g}: распознано неуверенно — «{r['subject']}»")
-                if r["subject"] != "Отменить" and r["subject"] != "Разговоры о важном":
+                if r["subject"] not in order_titles:
                     bad = [w for w in words(r["subject"]) if len(w) >= 6 and w not in vocab]
                     if bad:
                         warnings.append(f"замены {d} {g}: незнакомые слова {bad} в «{r['subject']}»")

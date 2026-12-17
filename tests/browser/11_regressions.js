@@ -143,6 +143,25 @@ async function check(browser, name, options, body) {
       });
     }
 
+    // У 31-Д длинное название практики сдвигало плитку на узком компьютере.
+    // Текст подставляется в тестовом браузере, чтобы проверка работала и после практики.
+    await check(browser, 'bells-practice', { width: 1024, height: 768 }, async (page) => {
+      const tile = page.locator('#tiles [data-tile="bells"]');
+      if (!await tile.isVisible()) return 'плитка звонков не видна';
+      return tile.evaluate(box => {
+        const label = box.querySelector('small');
+        label.textContent = 'сегодня учебная практика по автоматизированным системам управления на железнодорожном транспорте';
+        label.style.fontSize = '16px';
+        const outer = box.getBoundingClientRect();
+        for (const el of box.querySelectorAll('span, b, small')) {
+          const r = el.getBoundingClientRect();
+          if (r.right > outer.right + 1 || r.left < outer.left - 1 || el.scrollWidth > el.clientWidth + 1)
+            return 'длинное название практики не помещается в плитку';
+        }
+        return null;
+      });
+    });
+
     // Элемент поверх кнопки темы не должен перехватывать нажатие.
     await check(browser, 'theme-1440', { width: 1440, height: 900 }, async (page) => {
       const button = page.locator('#themeBtn');

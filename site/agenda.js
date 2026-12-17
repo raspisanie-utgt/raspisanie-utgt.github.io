@@ -138,7 +138,8 @@
       var ns=before.lessons.map(function(n){return n+(pair-oldPair)*2;});
       var first=lessonTime(bells,agenda.weekday,ns[0]), last=lessonTime(bells,agenda.weekday,ns[ns.length-1]);
       if (!first || !last || items.some(function(it){return it!==before &&
-          ((it.lessons||[]).some(function(n){return ns.indexOf(n)>=0;}) || (it.start<last.end && it.end>first.start));}))
+          ((it.lessons||[]).some(function(n){return ns.indexOf(n)>=0;}) ||
+           (it.start<last.end && (it.startOnly ? it.start>=first.start : it.end>first.start)));}))
         throw Error("Выбранное время занято; сначала разберись с другой парой");
       if (cancelled.some(function(it){return (it.lessons||[]).some(function(n){return ns.indexOf(n)>=0;});}))
         throw Error("На выбранную пару действует официальная отмена");
@@ -200,7 +201,8 @@
       if (!c.lessons.length) {
         if (c.time && c.subject !== CANCEL) {
           var t = toMin(c.time);
-          extra.push({ lessons: [], start: t, end: c.event ? toMin(c.event.end) : t + 45, subject: c.subject, teacher: "", room: c.room,
+          // Одно время в распоряжении — отметка начала. Продолжительность неизвестна.
+          extra.push({ lessons: [], start: t, end: c.event ? toMin(c.event.end) : t, startOnly: !c.event, subject: c.subject, teacher: "", room: c.room,
             changed: true, uncertain: c.uncertain, event: c.event || null, roomUnspecified: !String(c.room || "").trim() });
         }
         return;
@@ -258,14 +260,33 @@
         maybeCancel: !!l.maybeCancel, event: l.event || null });
       if (l.roomUnspecified) items[items.length - 1].roomUnspecified = true;
     });
-    items = items.concat(extra);
     items.forEach(function (it) {
       if (it.event) { it.start = toMin(it.event.start); it.end = toMin(it.event.end); }
     });
+    extra.forEach(function (point) {
+      if (!point.startOnly) return;
+      var hits = items.filter(function (it) { return it.start <= point.start && point.start < it.end; });
+      if (hits.length !== 1) return;
+      var base = hits[0];
+      point.overlapTime = fromMin(base.start) + "–" + fromMin(base.end);
+      // Сворачиваем только однозначное совпадение с обычной парой. Прежнее время
+      // остаётся на карточке. Другой предмет и мероприятия не отменяют урок.
+      if (point.uncertain || zamena.ocr_ok !== true || zamena.ocr_uncertain || zamena.ocr_group_doubt ||
+          zamena.week_doubt || zamena.load_failed || zamena.retained_previous || zamena.manual_outdated ||
+          base.uncertain || base.event || base.block.charAt(0) !== "b" || base.lessons.length > 2 ||
+          !point.room || point.room === "?" || /-\?$/.test(point.room) || base.room !== point.room ||
+          base.subject !== point.subject || extra.some(function (other) {
+            return other !== point && other.start >= base.start && other.start < base.end;
+          })) return;
+      point.usualStart = base.start;
+      point.teacher = base.teacher;
+      items.splice(items.indexOf(base), 1);
+    });
+    items = items.concat(extra);
     items.sort(function (a, b) { return a.start - b.start; });
     items.forEach(function (it) {
       it.startText = fromMin(it.start);
-      it.endText = fromMin(it.end);
+      it.endText = it.startOnly ? "" : fromMin(it.end);
       delete it.block;
     });
 
@@ -296,7 +317,8 @@
   function markNow(agenda, nowMin) {
     var nextFound = false;
     agenda.items.forEach(function (it) {
-      if (nowMin >= it.end) it.state = "past";
+      if (it.startOnly && nowMin >= it.start) it.state = "started";
+      else if (nowMin >= it.end) it.state = "past";
       else if (nowMin >= it.start) it.state = "now";
       else if (!nextFound) { it.state = "next"; nextFound = true; }
       else it.state = "later";
@@ -384,6 +406,12 @@
     return "В распоряжении кабинет не указан — возможен дистант. Уточните у преподавателя.";
   }
 
+  function timeNotice(it) {
+    if (!it.startOnly) return "";
+    if (it.usualStart != null) return "По расписанию " + it.overlapTime + ". В распоряжении указано только начало в " + it.startText + ". Уточните время у преподавателя.";
+    if (it.overlapTime) return "Начало в " + it.startText + " совпадает с занятием " + it.overlapTime + ". Уточните время у преподавателя.";
+    return "Указано только начало в " + it.startText + ".";
+  }
   function shortText(ag, z) {
     if (ag.expired) return "расписания нового семестра на сайте пока нет — смотрите на сайте техникума.";
     var parts = [];
@@ -391,6 +419,7 @@
       if (/Разговоры о важном/i.test(it.subject)) return;
       var s = it.event ? it.subject + (it.event.name ? ": " + it.event.name : "") + " (" + it.startText + "–" + it.endText + ", " +
         (it.event.dress === "yes" ? "парадная форма обязательна" : "парадная форма не требуется") + (it.room ? ", " + it.room : "") + ")" : it.subject;
+      if (it.startOnly) s += " (" + timeNotice(it).replace(/\.$/, "") + ")";
       s += (it.maybeCancel ? " (возможно, отменена)" : "") +
         (roomNotice(it) ? " (" + (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject) ? roomNotice(it) : "кабинет не указан — возможен дистант, уточните у преподавателя") + ")" : "");
       if (parts.indexOf(s) < 0) parts.push(s);
@@ -433,7 +462,7 @@
   // Поменяли их вид — поднять версию и поправить бота (тест «договор с ботом» в tests/agenda.test.js напомнит).
   var api = { BOT_API: 1, langOf: langOf, forLanguage: forLanguage, build: build, zamenaForGroup: zamenaForGroup, groupDay: groupDay,
     createManualCorrection: createManualCorrection, applyManualCorrection: applyManualCorrection, manualEligible: manualEligible,
-    shortText: shortText, roomNotice: roomNotice, staleSince: staleSince, studyYear: studyYear, promote: promote, weekNumber: weekNumber, markNow: markNow, moscowNow: moscowNow, isoWeekday: isoWeekday,
+    shortText: shortText, roomNotice: roomNotice, timeNotice: timeNotice, staleSince: staleSince, studyYear: studyYear, promote: promote, weekNumber: weekNumber, markNow: markNow, moscowNow: moscowNow, isoWeekday: isoWeekday,
     addDays: addDays, humanDate: humanDate, lessonTime: lessonTime, CANCEL: CANCEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Agenda = api;

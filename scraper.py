@@ -624,7 +624,19 @@ def _small_table_header(image, columns, top, bottom):
 
 def _compact_subject(image, box, vocab, original):
     """Мелкий шрифт. Не меняем код, не склеиваем подгруппы и не угадываем отмены."""
-    if "/" in original or _looks_like_language_pair(original) or not 8 <= box[3] - box[1] <= 16:
+    if not 8 <= box[3] - box[1] <= 16:
+        return None
+    if _looks_like_language_pair(original):
+        # У мелких строк с языками граница таблицы мешает обычному чтению.
+        # Порядок подгрупп связан с порядком кабинетов, поэтому проверяем оба места.
+        if "/" not in original:
+            return None
+        first, second = (_small_line(image, box, scale, 6) for scale in (4, 5))
+        if (first and first == second and _same_language_slots(original, first)
+                and original.partition("(")[0].strip().casefold() == first.partition("(")[0].strip().casefold()):
+            return _exact_language_pair(first, vocab)
+        return None
+    if "/" in original:
         return None
     choices = []
     for scale in (4, 5):
@@ -947,6 +959,39 @@ def apply_manual(meta, popravki=None, notices=ROOT / "data" / "notices.txt"):
     return meta
 
 
+def matching_originals(out_dir, images):
+    """При незавершённой загрузке картинка уже могла смениться, а JSON ещё нет."""
+    for image in images:
+        src = out_dir / image.get("file", "")
+        if (src.parent != out_dir or not src.is_file()
+                or hashlib.sha1(src.read_bytes()).hexdigest() != image.get("sha1")):
+            return False
+    return bool(images)
+
+
+def apply_saved_reviews(out_dir=OUT_DIR, registry=POPRAVKI, log=print):
+    """Учесть позднюю сверку, даже если на странице техникума уже другой день."""
+    if not registry.exists():
+        return
+    corrections = json.loads(registry.read_text(encoding="utf-8"))
+    for date, review in corrections.get("days", {}).items():
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+            continue
+        path = out_dir / f"{date}.json"
+        if not path.is_file():
+            continue
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        images = meta.get("images") or []
+        if (meta.get("date") != date or meta.get("manual") or meta.get("checked_by_hand")
+                or not images or [i.get("sha1") for i in images] != review["images"]):
+            continue
+        if matching_originals(out_dir, images):
+            apply_manual(meta, corrections)
+            meta.pop("retained_previous", None)
+            write_atomic(path, json.dumps(meta, ensure_ascii=False, indent=1))
+            log(f"{date}: применена сверка сохранённого распоряжения")
+
+
 def week_doubt(date, title):
     t, e = title_week(title), expected_week(date)
     return bool(t and e and t != e)
@@ -1238,6 +1283,9 @@ def main():
         t = ocr_table(args.ocr, subject_vocab())
         print(json.dumps(t, ensure_ascii=False, indent=1))
         return 0
+
+    if not args.offline:
+        apply_saved_reviews()
 
     # замены, присланные в беседу ВК (data/vk-incoming/) — разбираем до обращения к сайту техникума:
     # если тот лежит, распоряжение из беседы всё равно попадёт на сайт

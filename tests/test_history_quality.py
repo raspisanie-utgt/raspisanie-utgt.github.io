@@ -1,7 +1,58 @@
+import hashlib
 import json
+from pathlib import Path
 
 import build_site
+import scraper
 from tools import archive
+
+
+def test_saved_review_checks_original_and_reaches_history_once(tmp_path, monkeypatch):
+    z, a = tmp_path / "data/zameny", tmp_path / "data/archive"
+    z.mkdir(parents=True)
+    monkeypatch.setattr(build_site, "ROOT", tmp_path)
+    date = "2026-12-16"
+    source = z / f"{date}-1.png"
+    source.write_bytes((Path(__file__).parent / "fixtures/order98.png").read_bytes())
+    sha = hashlib.sha1(source.read_bytes()).hexdigest()
+    path = z / (date + ".json")
+    meta = {"date": date, "images": [{"file": source.name, "sha1": sha}], "title": "",
+            "first_seen": "2026-12-15T16:36+03:00", "ocr_uncertain": True, "ocr_ok": True,
+            "all_changes": {"11-П": [{"subject": "Меропоиятие", "uncertain": True}]}}
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    reg = tmp_path / "review.json"
+    checked = {"11-П": [{"subject": "Мероприятие", "time": "14:00", "lessons": [], "room": "1-34"}]}
+    reg.write_text(json.dumps({"days": {date: {"images": [sha], "all_changes": checked}}}), encoding="utf-8")
+    archive.update(z, a)
+    messages = []
+    scraper.apply_saved_reviews(z, reg, messages.append)
+    scraper.apply_saved_reviews(z, reg, messages.append)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert len(messages) == 1 and saved["first_seen"] == meta["first_seen"]
+    assert saved["all_changes"] == checked and not saved["ocr_uncertain"]
+    # Сборка без обновления месячного архива всё равно показывает позднюю сверку.
+    before = (a / "2026-12.json.gz").read_bytes()
+    build_site.write_history(tmp_path / "preview", z)
+    review, = json.loads((tmp_path / "preview/all.json").read_text(encoding="utf-8"))["days"]
+    assert review["quality"] == "reviewed" and review["groups"]["11-П"][0]["subject"] == "Мероприятие"
+    assert (a / "2026-12.json.gz").read_bytes() == before
+    source.write_bytes(b"replaced")
+    build_site.write_history(tmp_path / "replaced", z)
+    original, = json.loads((tmp_path / "replaced/all.json").read_text(encoding="utf-8"))["days"]
+    assert original["quality"] == "check"
+    source.write_bytes((Path(__file__).parent / "fixtures/order98.png").read_bytes())
+    archive.update(z, a)
+    build_site.write_history(tmp_path / "out")
+    day, = json.loads((tmp_path / "out/all.json").read_text(encoding="utf-8"))["days"]
+    assert day["quality"] == "reviewed" and day["groups"]["11-П"][0]["subject"] == "Мероприятие"
+    assert (tmp_path / "out/img" / source.name).is_file()
+    for flags in [{"manual": True}, {"images": [{"file": source.name, "sha1": "b" * 40}]}, {}]:
+        if not flags:
+            source.write_bytes(b"replaced")
+        original = json.dumps(dict(meta, **flags))
+        path.write_text(original, encoding="utf-8")
+        scraper.apply_saved_reviews(z, reg, messages.append)
+        assert path.read_text(encoding="utf-8") == original
 
 
 def test_history_keeps_original_and_distinguishes_failed_partial_and_verified(tmp_path, monkeypatch):
