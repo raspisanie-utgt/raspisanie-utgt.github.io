@@ -9,10 +9,53 @@ const targetOffset = previous.getUTCDay() === 0 ? 2 : 1;
 if (targetOffset === 2) previous.setUTCDate(previous.getUTCDate() - 1);
 const previousDate = previous.toISOString().slice(0, 10);
 
+// Проверяем именно текст на PNG. Данные и системное меню подменены только в этой вкладке.
+async function checkSharedStatus(browser) {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const day = '2026-12-17', moment = day + 'T09:30:00+03:00';
+  const changed = { lessons: [1, 2], subject: 'Физика', room: '2-5' };
+  const base = { date: day, images: [], ocr_ok: true, all_changes: { '11-А': [changed] } };
+  let order, saved;
+  try {
+    await page.clock.setFixedTime(new Date(moment));
+    await page.route('**/status.json', route => route.fulfill({ json: { ok: true, checked_at: moment } }));
+    await page.route('**/data/zameny/index.json', route => route.fulfill({ json: { days: order ? [day] : [] } }));
+    await page.route('**/data/zameny/' + day + '.json', route => route.fulfill({
+      json: order, headers: saved ? { 'X-Utgt-Saved': '1' } : {},
+    }));
+    for (const [data, expected, fromCache] of [
+      [null, 'Замены пока не опубликованы'],
+      [base, 'С заменами'],
+      [{ ...base, all_changes: {} }, 'Для группы замен нет'],
+      [{ ...base, all_changes: {}, po_raspisaniyu: true }, 'Без замен'],
+      [{ ...base, all_changes: {}, ocr_ok: false }, 'Замены не подтверждены'],
+      [{ ...base, ocr_uncertain: true }, 'Замены не подтверждены'],
+      [base, 'Сохранённая копия · проверьте замены', true],
+    ]) {
+      order = data; saved = fromCache;
+      await page.goto(URL + '?group=' + encodeURIComponent('11-А') + '&date=' + day);
+      await page.locator('#list .lesson').first().waitFor({ timeout: 5000 });
+      const footer = await page.evaluate(() => {
+        const drawn = [], fill = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+          drawn.push(text);
+          return fill.call(this, text, ...args);
+        };
+        Object.defineProperty(navigator, 'canShare', { value: () => true });
+        Object.defineProperty(navigator, 'share', { value: async () => {} });
+        document.getElementById('shareBtn').click();
+        return drawn.find(text => text.includes('raspisanie-utgt.github.io'));
+      });
+      assert.equal(footer, expected + ' · raspisanie-utgt.github.io');
+    }
+  } finally { await page.close(); }
+}
+
 (async () => {
   const browser = await launch();
   const problems = [];
   try {
+    await checkSharedStatus(browser);
     for (const width of [1366, 393]) {
       const context = await browser.newContext({
         viewport: { width, height: 840 }, isMobile: width < 500,

@@ -1033,7 +1033,7 @@
     $("list").removeAttribute("aria-busy");
     drawDayHead(ag, date, now);
     drawNextUp(ag, date, now);
-    state.shareDay = { ag: ag, date: date };
+    state.shareDay = { ag: ag, date: date, order: z };
     if (isDesk() && !state.teacher) renderNext(date, now); else hideNext();
 
     animIn($("dayView"));
@@ -1209,29 +1209,43 @@
   // «Поделиться»: картинка выбранного дня (всегда светлая, с цветами предметов) — в меню «Поделиться» телефона,
   // а где его нет — просто скачивается
   var SHARE_C = ["#2456c7", "#7a3fc2", "#1f8a5b", "#c0541d", "#0d7f95", "#9a6a12", "#b3263a", "#3d8a1f", "#c2387e", "#4b55c2"]; // как .sc0–.sc9 в style.css
-  function shareCanvas(ag, date) {
+  function shareStatus(ag, z) {
+    if ((ag.manual_conflicts && ag.manual_conflicts.length) ||
+        (z && (z.load_failed || (!z.po_raspisaniyu && (!z.ocr_ok || z.ocr_uncertain))))) return "Замены не подтверждены";
+    if (!navigator.onLine || state.savedHit) return "Сохранённая копия · проверьте замены";
+    if (staleHTML()) return "Данные могли устареть · проверьте замены";
+    if (ag.items.concat(ag.cancelled).some(function (it) { return it.manual; })) return "С ручными исправлениями";
+    if (!z) return "Замены пока не опубликованы";
+    if (z.po_raspisaniyu) return "Без замен";
+    return z.changes.length ? "С заменами" : "Для группы замен нет";
+  }
+  function shareCanvas(ag, date, status) {
     var W = 600, P = 24, TX = P + 104, k = 2, font = getComputedStyle(document.body).fontFamily;
     var c = document.createElement("canvas"), x = c.getContext("2d");
     function f(weight, size) { x.font = weight + " " + size + "px " + font; }
-    // перенос по словам, не больше двух строк (вторая — с многоточием)
-    function wrap(text, max) {
+    // Названия ограничиваем двумя строками, предупреждения и отмены пишем полностью.
+    function wrap(text, max, full) {
       var words = text.split(" "), out = [""];
       words.forEach(function (w) {
         var t = out[out.length - 1] ? out[out.length - 1] + " " + w : w;
         if (x.measureText(t).width <= max || !out[out.length - 1]) out[out.length - 1] = t; else out.push(w);
       });
-      if (out.length > 2) { out = out.slice(0, 2); out[1] += "…"; }
+      if (!full && out.length > 2) { out = out.slice(0, 2); out[1] += "…"; }
       return out;
     }
     var rows = ag.items.map(function (it) {
       f(600, 20);
       var room = it.room ? String(it.room).split(" / ").map(roomLabel).join(", ") : "";
       var sub = wrap(String(it.subject).split(" / ").map(nice).join(" / "), W - TX - P - (room ? x.measureText(room).width + 16 : 0));
-      if (it.overlapTime) sub.push.apply(sub, wrap("Уточните время · по расписанию " + it.overlapTime, W - TX - P));
-      return { it: it, room: room, sub: sub, h: 30 + sub.length * 26 + 22 };
+      f(400, 16);
+      var notice = [it.startOnly ? A.timeNotice(it) : "", A.roomNotice(it)].filter(Boolean).join(" ");
+      var notes = notice ? wrap(notice, W - TX - P, true) : [];
+      return { it: it, room: room, sub: sub, notes: notes, h: 30 + sub.length * 26 + 22 + notes.length * 21 };
     });
     var head = 100, cancel = ag.cancelled.length ? "Отменено: " + ag.cancelled.map(function (z) { return nice(z.subject) + " (" + z.startText + ")"; }).join(", ") : "";
-    var foot = 48 + (cancel ? 24 : 0), H = head + rows.reduce(function (s, r) { return s + r.h; }, 0) + foot;
+    f(400, 14);
+    var cancellations = cancel ? wrap(cancel, W - 2 * P, true) : [];
+    var foot = 48 + cancellations.length * 21, H = head + rows.reduce(function (s, r) { return s + r.h; }, 0) + foot;
     c.width = W * k; c.height = H * k; x.scale(k, k);
     x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
     var g = x.createLinearGradient(0, 0, W, head); g.addColorStop(0, "#1d47a8"); g.addColorStop(1, "#3b82f6");
@@ -1255,18 +1269,20 @@
         x.fillStyle = "#9a5b00"; f(600, 15); x.fillText("замена", TX + tw, ly);
       }
       if (r.room) { x.fillStyle = col; f(700, 20); x.textAlign = "right"; x.fillText(r.room, W - P, y + 34); x.textAlign = "left"; }
+      x.fillStyle = "#8b4700"; f(400, 16);
+      r.notes.forEach(function (line, j) { x.fillText(line, TX, ly + 21 * (j + 1)); });
       y += r.h;
     });
     x.fillStyle = "#eef0f4"; x.fillRect(0, y, W, 1);
     x.fillStyle = "#6b7280"; f(400, 14);
-    if (cancel) { x.fillText(wrap(cancel, W - 2 * P)[0], P, y + 28); y += 24; }
-    x.fillText("С заменами · raspisanie-utgt.github.io", P, y + 30);
+    cancellations.forEach(function (line) { x.fillText(line, P, y + 28); y += 21; });
+    x.fillText(status + " · raspisanie-utgt.github.io", P, y + 30, W - 2 * P);
     return c;
   }
   $("shareBtn").addEventListener("click", function () {
     var d = state.shareDay;
     if (!d) return;
-    var url = shareCanvas(d.ag, d.date).toDataURL("image/png"), bin = atob(url.split(",")[1]), bytes = new Uint8Array(bin.length);
+    var url = shareCanvas(d.ag, d.date, shareStatus(d.ag, d.order)).toDataURL("image/png"), bin = atob(url.split(",")[1]), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     // имя файла латиницей: с русскими буквами браузер может молча заменить его на «download»
     var lat = String(state.group).replace(/[А-ЯЁ]/g, function (ch) { return "ABVGDEEZZIIKLMNOPRSTUFHCCSSYYYEUA".charAt("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ".indexOf(ch)) || "X"; });
