@@ -319,6 +319,10 @@ def _same_language_slots(original, recovered):
 def snap_subject(text, vocab):
     if not text:
         return text, True
+    # У длинного названия подбор по сходству незаметно отбрасывал «(КОНСУЛЬТАЦИЯ)».
+    # Такую пометку проверяем по ячейке целиком, не подменяя её обычным занятием.
+    if "консульт" in text.casefold():
+        return text, text in vocab
     pair = _exact_language_pair(text, vocab)
     if pair:
         return pair, True
@@ -622,6 +626,31 @@ def _small_table_header(image, columns, top, bottom):
     return True
 
 
+def _confirm_consultation(image, box, vocab, original):
+    match = re.fullmatch(r"(.+?)\s*\{?\(\s*консульта[цп]ия\s*\)", original, re.I)
+    if not match or match[1] == CANCEL or match[1] not in vocab or "/" in match[1]:
+        return None
+    expected = match[1] + " (КОНСУЛЬТАЦИЯ)"
+    if all(_small_line(image, box, k, 6).casefold() == expected.casefold() for k in (3, 5)):
+        return expected
+    return None
+
+
+def _compact_title(image, box, original):
+    """При расхождении чтений проверяем всю строку дня и недели на двух масштабах."""
+    titles = [_small_line(image, box, k) for k in (3, 5)]
+    if (titles[0] == titles[1] and title_week(titles[0])
+            and title_week(original) in (None, title_week(titles[0]))):
+        return titles[0]
+    left, top, right, bottom = box
+    band = image.crop((left + 1, top + 1, right - 1, bottom))
+    a, b = (read_binary_cell(band, k, threshold, 7) for k, threshold in ((4, 160), (6, 210)))
+    if a == b and re.fullmatch(r"(?:Понедельник|Вторник|Среда|Четверг|Пятница|Суббота), [12]-я неделя", a):
+        if all(title_week(t) in (None, title_week(a)) for t in [original, *titles]):
+            return a
+    return original
+
+
 def _compact_subject(image, box, vocab, original):
     """Мелкий шрифт. Не меняем код, не склеиваем подгруппы и не угадываем отмены."""
     if not 8 <= box[3] - box[1] <= 16:
@@ -742,9 +771,7 @@ def _read_table(image, vocab, rooms, continued, alternate):
             pos = hlines.index(y0)
             if pos and 8 <= y0 - hlines[pos - 1] <= 16:
                 box = (vlines[0], hlines[pos - 1], vlines[-1], y0)
-                titles = [_small_line(im, box, scale) for scale in (3, 5)]
-                if titles[0] == titles[1] and title_week(titles[0]):
-                    title = titles[0]
+                title = _compact_title(im, box, title)
         if not in_table or header or ("недел" in joined and not re.search(r"\d", raw[1] if len(raw) > 1 else "")):
             if "недел" in joined:
                 title = next(t for t in raw if "недел" in t.lower())
@@ -842,7 +869,11 @@ def _read_table(image, vocab, rooms, continued, alternate):
                  and texts[1][1] < 0.004 and texts[3][1] < 0.004
                  and _confirm_self_study(im, (vlines[2], y0, vlines[3], y1), subject))
         subject, s_ok = (SELF_STUDY, True) if study else snap_subject(subject, vocab)
-        if not s_ok:
+        if not s_ok and "консульт" in subject.casefold():
+            confirmed = _confirm_consultation(im, (vlines[2], y0, vlines[3], y1), vocab, subject)
+            if confirmed:
+                subject, s_ok = confirmed, True
+        elif not s_ok:
             confirmed = _reread_legacy_subject(im, (vlines[2], y0, vlines[3], y1), vocab, original=subject)
             if not confirmed and row_h <= 16:
                 confirmed = _compact_subject(im, (vlines[2], y0, vlines[3], y1), vocab, raw[2])

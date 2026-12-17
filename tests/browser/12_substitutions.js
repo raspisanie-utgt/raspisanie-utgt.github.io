@@ -13,7 +13,8 @@ const previousDate = previous.toISOString().slice(0, 10);
 async function checkSharedStatus(browser) {
   const page = await browser.newPage({ serviceWorkers: 'block' });
   const day = '2026-12-17', moment = day + 'T09:30:00+03:00';
-  const changed = { lessons: [1, 2], subject: 'Физика', room: '2-5' };
+  const changed = { lessons: [1, 2], room: '1-9',
+    subject: 'Техническая эксплуатация железных дорог и безопасность движения (КОНСУЛЬТАЦИЯ)' };
   const base = { date: day, images: [], ocr_ok: true, all_changes: { '11-А': [changed] } };
   let order, saved;
   try {
@@ -35,7 +36,7 @@ async function checkSharedStatus(browser) {
       order = data; saved = fromCache;
       await page.goto(URL + '?group=' + encodeURIComponent('11-А') + '&date=' + day);
       await page.locator('#list .lesson').first().waitFor({ timeout: 5000 });
-      const footer = await page.evaluate(() => {
+      const labels = await page.evaluate(() => {
         const drawn = [], fill = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
           drawn.push(text);
@@ -44,9 +45,10 @@ async function checkSharedStatus(browser) {
         Object.defineProperty(navigator, 'canShare', { value: () => true });
         Object.defineProperty(navigator, 'share', { value: async () => {} });
         document.getElementById('shareBtn').click();
-        return drawn.find(text => text.includes('raspisanie-utgt.github.io'));
+        return drawn;
       });
-      assert.equal(footer, expected + ' · raspisanie-utgt.github.io');
+      assert.equal(labels.at(-1), expected + ' · raspisanie-utgt.github.io');
+      if (data === base) assert.ok(labels.join(' ').includes(changed.subject));
     }
   } finally { await page.close(); }
 }

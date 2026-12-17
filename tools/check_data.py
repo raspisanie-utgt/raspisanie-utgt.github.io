@@ -182,7 +182,9 @@ def check_zameny(groups, subjects):
                     warnings.append(f"замены {d} {g}: странный кабинет «{r['room']}»")
                 if r.get("uncertain"):
                     warnings.append(f"замены {d} {g}: распознано неуверенно — «{r['subject']}»")
-                if r["subject"] not in order_titles:
+                name, suffix, rest = r["subject"].rpartition(" (КОНСУЛЬТАЦИЯ)")
+                consultation = suffix and not rest and name in known
+                if r["subject"] not in order_titles and not consultation:
                     bad = [w for w in words(r["subject"]) if len(w) >= 6 and w not in vocab]
                     if bad:
                         warnings.append(f"замены {d} {g}: незнакомые слова {bad} в «{r['subject']}»")

@@ -1223,14 +1223,14 @@
     var W = 600, P = 24, TX = P + 104, k = 2, font = getComputedStyle(document.body).fontFamily;
     var c = document.createElement("canvas"), x = c.getContext("2d");
     function f(weight, size) { x.font = weight + " " + size + "px " + font; }
-    // Названия ограничиваем двумя строками, предупреждения и отмены пишем полностью.
-    function wrap(text, max, full) {
+    // В конце длинного названия может быть пометка «КОНСУЛЬТАЦИЯ».
+    // Высоту картинки рассчитываем по всем строкам, включая отмены и предупреждения.
+    function wrap(text, max) {
       var words = text.split(" "), out = [""];
       words.forEach(function (w) {
         var t = out[out.length - 1] ? out[out.length - 1] + " " + w : w;
         if (x.measureText(t).width <= max || !out[out.length - 1]) out[out.length - 1] = t; else out.push(w);
       });
-      if (!full && out.length > 2) { out = out.slice(0, 2); out[1] += "…"; }
       return out;
     }
     var rows = ag.items.map(function (it) {
@@ -1239,12 +1239,12 @@
       var sub = wrap(String(it.subject).split(" / ").map(nice).join(" / "), W - TX - P - (room ? x.measureText(room).width + 16 : 0));
       f(400, 16);
       var notice = [it.startOnly ? A.timeNotice(it) : "", A.roomNotice(it)].filter(Boolean).join(" ");
-      var notes = notice ? wrap(notice, W - TX - P, true) : [];
+      var notes = notice ? wrap(notice, W - TX - P) : [];
       return { it: it, room: room, sub: sub, notes: notes, h: 30 + sub.length * 26 + 22 + notes.length * 21 };
     });
     var head = 100, cancel = ag.cancelled.length ? "Отменено: " + ag.cancelled.map(function (z) { return nice(z.subject) + " (" + z.startText + ")"; }).join(", ") : "";
     f(400, 14);
-    var cancellations = cancel ? wrap(cancel, W - 2 * P, true) : [];
+    var cancellations = cancel ? wrap(cancel, W - 2 * P) : [];
     var foot = 48 + cancellations.length * 21, H = head + rows.reduce(function (s, r) { return s + r.h; }, 0) + foot;
     c.width = W * k; c.height = H * k; x.scale(k, k);
     x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);

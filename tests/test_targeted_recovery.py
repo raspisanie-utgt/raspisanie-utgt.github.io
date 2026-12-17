@@ -10,6 +10,37 @@ VOCAB = ['Иностранный язык (английский)', 'Иностр
 PAIR = 'Иностранный язык (английский) / Иностранный язык (немецкий)'
 
 
+def test_consultation_is_not_replaced_by_a_similar_regular_lesson(monkeypatch):
+    name = 'Техническая эксплуатация железных дорог и безопасность движения'
+    raw = name + ' {(КОНСУЛЬТАПИЯ)'
+    expected = name + ' (КОНСУЛЬТАЦИЯ)'
+    assert scraper.snap_subject(raw, [name]) == (raw, False)
+    monkeypatch.setattr(scraper, '_small_line', lambda *args: expected)
+    assert scraper._confirm_consultation(None, (), [name], raw) == expected
+    assert not scraper._confirm_consultation(None, (), [name], name)
+    assert not scraper._confirm_consultation(None, (), [name], name + ' (отмена консультации)')
+    assert not scraper._confirm_consultation(None, (), [name], name + ' / Химия (КОНСУЛЬТАЦИЯ)')
+    for other in (name, raw, 'Другой предмет (КОНСУЛЬТАЦИЯ)', 'Отменить', ''):
+        readings = iter([expected, other])
+        monkeypatch.setattr(scraper, '_small_line', lambda *args: next(readings))
+        assert not scraper._confirm_consultation(None, (), [name], raw)
+
+
+def test_week_title_recovery_needs_agreement(monkeypatch):
+    image = Image.new('L', (300, 16), 255)
+    good, conflict = 'Пятница, 1-я неделя', 'Пятница, 2-я неделя'
+    original = 'Пятннпа. ]-я неделя'
+    monkeypatch.setattr(scraper, '_small_line', lambda *args: original)
+    for values, expected in [([good, good], good), ([good, conflict], original),
+                             ([good, ''], original), ([original, original], original)]:
+        pair = iter(values)
+        monkeypatch.setattr(scraper, 'read_binary_cell', lambda *args: next(pair))
+        assert scraper._compact_title(image, (0, 0, 300, 15), original) == expected
+    monkeypatch.setattr(scraper, '_small_line', lambda *args: good)
+    monkeypatch.setattr(scraper, 'read_binary_cell', lambda *args: good)
+    assert scraper._compact_title(image, (0, 0, 300, 15), conflict) == conflict
+
+
 @pytest.mark.parametrize("second,accepted", [
     ("Иностранный язык (немецкий/английский)", True),
     ("Иностранный язык (английский/немецкий)", False),

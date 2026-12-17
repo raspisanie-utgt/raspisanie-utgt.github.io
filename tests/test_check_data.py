@@ -51,11 +51,14 @@ def test_order_only_titles_are_exact_and_missing_venue_is_only_for_an_event(tmp_
             {'subject': 'Мероприятие (парадная форма)', 'room': 'Место уточнить'},
             {'subject': 'Мероприятие', 'room': '1-34'},
             {'subject': 'День самоподготовки', 'room': ''},
+            {'subject': 'Математика (КОНСУЛЬТАЦИЯ)', 'room': '1-9'},
+            {'subject': 'Математика (КОНСУЛЬТАПИЯ)', 'room': '1-9'},
             {'subject': 'Математика', 'room': 'Место уточнить'},
             {'subject': 'Меропоиятие', 'room': '1-34', 'uncertain': True}]}
     }), encoding='utf-8')
     _, warnings = check_data.check_zameny({'21-С': {'week_anchor': {'date': '2026-11-09', 'week': 2}}}, {'Математика'})
-    assert len(warnings) == 3
+    assert len(warnings) == 4
+    assert any('незнакомые слова' in w and 'КОНСУЛЬТАПИЯ' in w for w in warnings)
     assert sum('странный кабинет' in w for w in warnings) == 1
     assert any('незнакомые слова' in w and 'Меропоиятие' in w for w in warnings)
     assert any('распознано неуверенно' in w for w in warnings)
