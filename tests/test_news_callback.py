@@ -86,3 +86,39 @@ def test_callback_failure_preserves_existing_news_without_error_details(monkeypa
     if college is None:
         assert out.read_bytes() == before
     assert 'test-private-error-detail' not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("college", [None, []])
+@pytest.mark.parametrize("version", ["items", "cached"])
+def test_empty_wall_after_empty_callback_keeps_previous_vk(monkeypatch, tmp_path, college, version):
+    out = tmp_path / "news.json"
+    old = {"title": "Сохранённая запись", "from": "vk", "date": "10 декабря 2026",
+           "day": "2026-12-10", "url": "https://vk.com/wall-214137_7"}
+    out.write_text(json.dumps({"cached": {"vk": [old]}} if version == "cached" else {"items": [old]}), encoding="utf-8")
+    before = out.read_bytes()
+    monkeypatch.setattr(news, "OUT", out)
+    monkeypatch.setattr(sys, "argv", ["news.py"])
+    monkeypatch.setenv("VK_CALLBACK_FEED", FEED)
+    monkeypatch.setenv("VK_SERVICE_TOKEN", "test-placeholder")
+    monkeypatch.setattr(news, "college_news", lambda _: college)
+    monkeypatch.setattr(news, "vk_callback_posts", lambda _: None)
+    monkeypatch.setattr(news, "vk_posts", lambda _: [])
+    assert news.main() == (1 if college is None else 0)
+    if college is None:
+        assert out.read_bytes() == before
+    else:
+        state = json.loads(out.read_text(encoding="utf-8"))
+        assert state["items"] == state["cached"]["vk"] == [old]
+
+
+@pytest.mark.parametrize(("flags", "expected"), [
+    ({}, "нет данных о подтверждении"),
+    ({"confirmation_seen": False, "post_seen": False}, "запрос подтверждения пока не получен"),
+    ({"confirmation_seen": True, "post_seen": False}, "запрос подтверждения получен"),
+    ({"confirmation_seen": False, "post_seen": True}, "запись получена, но отфильтрована"),
+])
+def test_callback_reports_only_seen_stages(monkeypatch, capsys, flags, expected):
+    data = {"schema": 1, "group_id": 214137, "initialized": False, "items": [], **flags}
+    monkeypatch.setattr(news.requests, "get", lambda *a, **k: response(data))
+    assert news.vk_callback_posts(FEED) is None
+    assert expected in capsys.readouterr().err

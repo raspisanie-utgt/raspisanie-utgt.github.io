@@ -159,6 +159,16 @@ def vk_callback_posts(url):
     if not isinstance(data, dict) or data.get("schema") != 1 or data.get("group_id") != VK_GROUP:
         raise ValueError("Некорректный источник новостей")
     if data.get("initialized") is False:
+        # Видим только события у приёмника. Итог подтверждения знает сам ВК.
+        if data.get("post_seen") is True:
+            stage = "запись получена, но отфильтрована"
+        elif data.get("confirmation_seen") is True:
+            stage = "запрос подтверждения получен, новых записей пока нет"
+        elif data.get("confirmation_seen") is False:
+            stage = "запрос подтверждения пока не получен"
+        else:
+            stage = "нет данных о подтверждении"
+        print(f"Callback ВК: {stage}.", file=sys.stderr)
         return None  # An unconnected feed is not proof of an empty wall.
     posts = data.get("items")
     if data.get("initialized") is not True or not isinstance(posts, list) or len(posts) > 50:
@@ -167,7 +177,10 @@ def vk_callback_posts(url):
         raise ValueError("Чужая стена")
     # A confirmed Callback feed can only be initialized by accepting a public post.
     # An empty/malformed response is insufficient reason to erase our last good copy.
-    return vk_parse(posts) or None
+    items = vk_parse(posts)
+    if not items:
+        print("Callback ВК: в ответе нет подходящих записей.", file=sys.stderr)
+    return items or None
 
 
 def blocked(item, text):
@@ -203,6 +216,7 @@ def main():
     hidden, checked = set(old.get("hidden", [])), set(old.get("checked", []))
     cached = old.get("cached", {})
     previous = old.get("items", [])
+    saved_vk = cached.get("vk") or [it for it in previous if it.get("from") == "vk"]
     college = college_news(args.html)
     if college is not None:
         for it in college:
@@ -228,13 +242,15 @@ def main():
             vk = vk_callback_posts(feed or vk_callback_url())
         except (requests.RequestException, KeyError, TypeError, ValueError) as e:
             print(f"Лента Callback ВК недоступна ({type(e).__name__}). Сохранённые посты остаются.", file=sys.stderr)
-        if vk is None:
-            print("Лента Callback ВК пока не подтвердила новые посты.", file=sys.stderr)
     if not args.html and not token and not use_feed:
         print("ВК: обновление пропущено — не настроен VK_SERVICE_TOKEN.", file=sys.stderr)
     if token and vk is None and not args.html:
         try:
             vk = vk_posts(token)
+            if not vk and saved_vk:
+                # Пустой wall.get после сбоя Callback не должен затереть прошлую ленту.
+                print("ВК вернул пустой список. Сохранённые посты остаются на сайте.", file=sys.stderr)
+                vk = None
         except VKAPIError as e:
             code = f", код {e.code}" if e.code is not None else ""
             print(f"ВК не ответил (ошибка API{code}). Сохранённые посты остаются на сайте.", file=sys.stderr)
@@ -254,7 +270,7 @@ def main():
     if college is None:
         college = cached.get("college", [it for it in previous if it.get("from") != "vk"])
     if vk is None:
-        vk = cached.get("vk", [it for it in previous if it.get("from") == "vk"])
+        vk = saved_vk
 
     def unique(source):
         result = {}
