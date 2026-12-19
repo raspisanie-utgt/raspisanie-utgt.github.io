@@ -146,20 +146,6 @@
     <!-- плитки разделов — только на компьютере (desktop.css), на телефоне те же разделы ниже, раскрывающимися блоками -->
     <nav id="tiles" class="tiles" aria-label="Разделы"></nav>
 
-    <section id="roomSurvey" class="room-survey" aria-labelledby="roomSurveyTitle" hidden>
-      <h2 id="roomSurveyTitle">Уточнить кабинет</h2>
-      <button type="button" id="roomSurveyOpen" aria-controls="roomSurveyForm" aria-expanded="false">Показать вопросы</button>
-      <form id="roomSurveyForm" hidden novalidate>
-        <p>Укажите обычный кабинет по расписанию. Можно ответить на часть вопросов.</p>
-        <div id="roomSurveyFields"></div>
-        <p>Предпросмотр. Отправка пока недоступна.</p>
-        <div class="room-survey-actions">
-          <button type="submit" disabled>Отправить</button>
-          <button type="button" id="roomSurveySkip">Пропустить</button>
-          <button type="button" id="roomSurveyNever">Больше не показывать</button>
-        </div>
-      </form>
-    </section>
     <details id="news" class="news" hidden>
       <summary>Новости техникума</summary>
       <ul id="newsList"></ul>
@@ -183,6 +169,22 @@
       <summary>Полезное</summary>
       <div id="usefulBody"></div>
     </details>
+
+    <section id="roomSurvey" class="room-survey" aria-label="Подсказки по расписанию" hidden>
+      <button type="button" id="roomSurveyOpen" aria-controls="roomSurveyForm" aria-expanded="false">Уточнить расписание</button>
+      <form id="roomSurveyForm" hidden novalidate>
+        <h2 id="roomSurveyTitle"></h2>
+        <p>По обычному расписанию, без замен. Не уверены — пропустите вопрос.</p>
+        <div id="roomSurveyFields"></div>
+        <p>Подсказка попадёт в закрытую задачу на GitHub. Автор проверит её перед правкой. <a href="privacy.html#survey">Об ответах</a></p>
+        <div class="room-survey-actions">
+          <button type="submit" disabled>Отправить</button>
+          <button type="button" id="roomSurveySkip">Пропустить</button>
+          <button type="button" id="roomSurveyNever">Больше не показывать</button>
+        </div>
+      </form>
+      <p id="roomSurveyStatus" role="status" hidden></p>
+    </section>
 
     <footer class="foot">
       <p class="disclaimer"><strong>Неофициальный сайт.</strong> Сделан студентом для удобства и не связан

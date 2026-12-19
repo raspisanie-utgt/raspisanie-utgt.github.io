@@ -133,6 +133,7 @@
       // файлы групп берём заново, если поменялся список групп или наступил новый день
       var sig = JSON.stringify(r[0]) + A.moscowNow().date;
       // После офлайн-кэша проверяем и расписания групп, даже если их список не менялся.
+      if (state.savedHit && !state.teacher) state.refreshingSavedGroup = state.group;
       if (state.savedHit || (state.groupsSig && state.groupsSig !== sig)) state.schedules = {};
       state.savedHit = saved;
       state.groupsSig = sig;
@@ -149,10 +150,20 @@
     return state.data.groups.filter(function (g) { return g.group === name; })[0] || null;
   }
 
+  function showingSavedSchedule() {
+    return state.savedHit || (!state.teacher && state.group && state.refreshingSavedGroup === state.group);
+  }
+
   function scheduleFor(name) {
-    if (state.schedules[name]) return Promise.resolve(state.schedules[name]);
+    var schedules = state.schedules;
+    if (schedules[name]) return Promise.resolve(schedules[name]);
     return getJSON("data/groups/" + groupInfo(name).file).then(function (s) {
-      state.schedules[name] = s;
+      schedules[name] = s;
+      // The fresh group index alone cannot validate a cached timetable or its questions.
+      if (schedules === state.schedules && state.refreshingSavedGroup === name) {
+        state.refreshingSavedGroup = null;
+        drawNet();
+      }
       return s;
     });
   }
@@ -300,7 +311,8 @@
       }, 2500);
     }
     var g = state.group;
-    roomSurvey.select(state.teacher ? null : g);
+    var home = homeGroup();
+    roomSurvey.select(state.teacher || (home && home !== g) ? null : g);
     drawCalendar(params.get("date") || now.date);
     drawUseful(now);
     drawStrip(now);
@@ -324,7 +336,7 @@
     Promise.all([scheduleFor(g), zamenaFor(date)]).then(function (r) {
       if (outdated(token)) return;
       var schedule = r[0], z = zamenaForGroup(r[1], g);
-      roomSurvey.update(state.savedHit ? null : schedule, now.date, state.data);
+      roomSurvey.update(showingSavedSchedule() ? null : schedule, now.date, state.data);
       var ag = build(date, schedule, z);
       if (date === now.date) A.markNow(ag, now.minutes);
       draw(ag, z, date, schedule, now);
@@ -414,7 +426,7 @@
     Promise.all([scheduleFor(g)].concat(dates.map(zamenaFor))).then(function (r) {
       if (outdated(token)) return;
       var schedule = r[0];
-      roomSurvey.update(state.savedHit ? null : schedule, now.date, state.data);
+      roomSurvey.update(showingSavedSchedule() ? null : schedule, now.date, state.data);
       var days = dates.map(function (d, i) { return build(d, schedule, zamenaForGroup(r[i + 1], g)); });
       document.title = "Расписание УТЖТ · " + g;
       typeInto($("groupName"), g);
@@ -480,9 +492,9 @@
   function drawNet() {
     var b = $("netBtn"), st = state.data.status.checked_at, kind, text;
     var saved = st ? " (данные от " + st.slice(8, 10) + "." + st.slice(5, 7) + " " + st.slice(11, 16) + ")" : "";
-    if (!navigator.onLine && (state.net === "off" || state.net === "check" || !state.net)) { kind = "off"; text = "Устройство сообщает об отсутствии сети" + saved; }
+    if (!navigator.onLine && (state.net === "off" || state.net === "check" || !state.net)) { kind = "off"; text = (showingSavedSchedule() ? "Нет сети — показано сохранённое" : "Устройство сообщает об отсутствии сети") + saved; }
     else if (state.net === "check") { kind = "slow"; text = "Не удалось проверить связь с сайтом — данные могут быть сохранёнными" + saved; }
-    else if (state.savedHit) { kind = "slow"; text = "Медленный интернет — показано сохранённое" + saved; }
+    else if (showingSavedSchedule()) { kind = "slow"; text = "Медленный интернет — показано сохранённое" + saved; }
     else if (state.net === "slow") { kind = "slow"; text = "Медленный интернет" + (state.loadedAt ? " — данные обновлены в " + state.loadedAt : ""); }
     else if (state.loadedAt) { kind = "full"; text = "Интернет в порядке — данные обновлены в " + state.loadedAt; }
     else { b.hidden = true; return; }
@@ -1804,6 +1816,8 @@
     if (!state.group || state.teacher) return;
     saveHomeGroup(homeGroup() === state.group ? null : state.group);
     drawMyGroup();
+    roomSurvey.select(state.group);
+    roomSurvey.update(showingSavedSchedule() ? null : state.schedules[state.group], A.moscowNow().date, state.data);
   });
   $("myGroupBack").addEventListener("click", function () {
     var home = homeGroup();
