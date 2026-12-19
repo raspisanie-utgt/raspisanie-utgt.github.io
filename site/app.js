@@ -137,8 +137,13 @@
       state.savedHit = saved;
       state.groupsSig = sig;
       state.indexFailed = !r[2];
+      var directory = r[8] || {};
+      directory.rooms = directory.rooms || {};
+      (directory.other_rooms || []).forEach(function (number) {
+        if (!directory.rooms[number]) directory.rooms[number] = "этаж уточняется";
+      });
       state.data = { groups: r[0].groups, validFrom: r[0].valid_from, validTo: r[0].valid_to, year: r[0].year, bells: r[1], index: r[2] || { days: [] }, status: r[3], calendar: r[4], news: r[5],
-        teachers: r[6], info: r[7], rooms: r[8] };
+        teachers: r[6], info: r[7], rooms: directory };
       state.zamena = {};
       state.orderReadAt = {};
       state.loadedAt = A.moscowNow().time;
@@ -234,6 +239,7 @@
   // animate — плавно показать карточки (при открытии и смене вкладки, но не при ежеминутном обновлении)
   // Окно между парами — час и больше (обычные перемены и большой перерыв не отмечаем)
   function gapHTML(prev, it, date, now) {
+    if (prev.startOnly || it.overlapTime) return "";
     var gap = it.start - prev.end;
     if (gap < 60) return "";
     if (date === now.date && now.minutes >= prev.end && now.minutes < it.start)
@@ -439,7 +445,7 @@
   function detHTML(it, lines) {
     var n = it.lessons && it.lessons.length ? (it.lessons[0] === 0 ? "классный час"
       : it.lessons.length > 1 ? "уроки " + it.lessons[0] + "–" + it.lessons[it.lessons.length - 1] : "урок " + it.lessons[0]) : "";
-    var parts = [it.startText + "–" + it.endText + (n ? " · " + n : "")].concat(lines.filter(Boolean));
+    var parts = [it.startOnly ? A.timeNotice(it) : it.startText + "–" + it.endText + (n ? " · " + n : "")].concat(lines.filter(Boolean));
     return '<span class="det"><span>' + parts.map(esc).join("<br>") + "</span></span>";
   }
   // Шапка дня — дата (при смене недели «печатается» вместе с появлением карточки) и метки
@@ -871,11 +877,15 @@
       } else {
         html += w.now
           ? '<p><span class="lbl">Сейчас</span>пара у ' + esc(w.now.group) + " до " + w.now.endText + " — " + esc(placeText(w.now.room)) + "</p>"
+          : w.unclear ? '<p><span class="lbl">Уточните время</span>' + esc(w.unclear.group) + ' · ' +
+            esc(w.unclear.subject) + ' · ' + esc(placeText(w.unclear.room)) + '. ' + esc(A.timeNotice(w.unclear)) + '</p>'
           : '<p><span class="lbl">Сейчас</span>пары нет</p>';
-        html += w.next
-          ? '<p><span class="lbl">Дальше</span>в ' + w.next.startText + " у " + esc(w.next.group) + " — " +
-            (w.now && w.now.room === w.next.room ? "там же" : esc(placeText(w.next.room))) + "</p>"
-          : (w.now ? '<p><span class="lbl">Дальше</span>на сегодня последняя</p>' : '<p><span class="lbl">Дальше</span>сегодня пар больше нет</p>');
+        if (w.next && w.next !== w.unclear) {
+          html += '<p><span class="lbl">Дальше</span>в ' + w.next.startText + " у " + esc(w.next.group) + " — " +
+            (w.now && w.now.room === w.next.room ? "там же" : esc(placeText(w.next.room))) + "</p>";
+        } else if (!w.unclear) {
+          html += w.now ? '<p><span class="lbl">Дальше</span>на сегодня последняя</p>' : '<p><span class="lbl">Дальше</span>сегодня пар больше нет</p>';
+        }
       }
       out.innerHTML = html;
       out.dataset.minute = now.date + " " + now.minutes;
@@ -971,6 +981,9 @@
       } else if (!z.ocr_ok) {
         cls = "warn";
         html = "<strong>Замены опубликованы, но таблицу распознать не удалось</strong>Посмотрите картинку " + where + ".";
+      } else if (ag.off && ag.off.kind === "selfStudy") {
+        cls = "info";
+        html = "<strong>По распоряжению для " + esc(g) + "</strong>Обычных пар нет. " + esc(ag.off.reason) + ".";
       } else if (z.changes.length) {
         cls = "warn";
         html = "<strong>Есть замены для " + esc(g) + "</strong>Расписание ниже уже с их учётом." +
@@ -1020,7 +1033,7 @@
     $("list").removeAttribute("aria-busy");
     drawDayHead(ag, date, now);
     drawNextUp(ag, date, now);
-    state.shareDay = { ag: ag, date: date };
+    state.shareDay = { ag: ag, date: date, order: z };
     if (isDesk() && !state.teacher) renderNext(date, now); else hideNext();
 
     animIn($("dayView"));
@@ -1056,7 +1069,7 @@
     if (!ag.items.length) return "";
     var n = ag.items.length, first = ag.items[0], last = ag.items[n - 1];
     return n + " " + C.plural(n, "пара", "пары", "пар") + " · " +
-      (date === now.date && now.minutes >= first.start ? "до " + last.endText : "с " + first.startText);
+      (date === now.date && now.minutes >= first.start && last.endText ? "до " + last.endText : "с " + first.startText);
   }
   function dayLabel(date, now) {
     if (date === now.date) return "Сегодня";
@@ -1128,6 +1141,12 @@
   }
 
   // Рамка-таймер идущей пары (на компьютере): синяя линия обходит карточку по мере того, как идёт пара
+  function lessonTimeHTML(it) {
+    return '<div class="time">' + it.startText + "<small>" + (it.startOnly ? "начало" : it.endText) + "</small></div>";
+  }
+  function timeNoticeHTML(it) {
+    return it.overlapTime ? '<div class="who time-notice">' + esc(A.timeNotice(it)) + "</div>" : "";
+  }
   function timerHTML(it, now) {
     var done = Math.max(0, Math.min(1, (now.minutes - it.start) / Math.max(1, it.end - it.start)));
     return '<svg class="timer" aria-hidden="true"><rect pathLength="100" style="stroke-dashoffset:' + (100 - done * 100).toFixed(1) + '"/></svg>';
@@ -1159,10 +1178,10 @@
       return (idx ? gapHTML(ag.items[idx - 1], it, date, now) : "") + '<article class="lesson ' + subjColor(it.subject) + " " + (it.state || "") + (it.changed ? " changed" : "") + (it.maybeCancel ? " maybe" : "") + (fix ? " upd" : "") +
         (state.open[key] ? " open" : "") + '" style="--i:' + idx + '" data-key="' + esc(key) + '" tabindex="0" role="button" aria-expanded="' +
         !!state.open[key] + '">' +
-        '<div class="time">' + it.startText + "<small>" + it.endText + "</small></div>" +
+        lessonTimeHTML(it) +
         '<div><div class="subj">' + (it.event ? esc(it.subject + (it.event.name ? ": " + it.event.name : "")) : subjectsHTML(it.subject)) + tags + "</div>" +
         '<div class="who">' + [esc(who), n ? '<span class="nw">' + n + "</span>" : ""].filter(Boolean).join(" · ") + "</div>" + wasLine + "</div>" +
-        '<div class="room">' + roomsHTML(it.roomUnspecified ? '' : it.room) + "</div>" +
+        '<div class="room">' + roomsHTML(it.roomUnspecified ? '' : it.room) + "</div>" + timeNoticeHTML(it) +
         (A.roomNotice(it) ? '<div class="who" style="grid-column:1/-1">⚠️ ' + esc(A.roomNotice(it)) + '</div>' : '') +
         '<div class="full"><div><div class="in">' + (it.event ? '<strong>' + esc(it.event.dress === "yes" ? "Парадная форма обязательна" : "Парадная форма не требуется") + '</strong>' + (it.event.details ? '<small class="place" style="white-space:pre-wrap">' + esc(it.event.details) + '</small>' : "") : fullSubject(it.subject) + teacherInfo(it.teacher, it)) +
           (roomPlaces(it.room).length ? '<small class="place">' + roomPlaces(it.room).map(esc).join("<br>") + "</small>" : "") +
@@ -1178,39 +1197,55 @@
     if (!isDesk() && !state.teacher && date === now.date && !items.some(function (it) { return it.state === "now"; })) {
       for (var i = 0; i < items.length && !next; i++) if (items[i].start > now.minutes) { next = items[i]; prev = items[i - 1] || null; }
     }
+    if (next && (next.overlapTime || (prev && prev.startOnly))) next = null;
     box.hidden = !next;
     if (!next) return;
     var gap = prev ? next.start - prev.end : 0, wait = C.minutesText(next.start - now.minutes);
     box.innerHTML = "<small>" + (!prev ? "Первая пара через " + wait : (gap >= 30 ? "Обед" : "Перемена") + " · следующая пара через " + wait) + "</small>" +
       "<b>" + esc(String(next.subject).split(" / ").map(nice).join(" / ")) + "</b>" +
-      "<span>" + next.startText + " – " + next.endText + (next.room ? '<span class="rm">' + roomsHTML(next.room) + "</span>" : "") + "</span>";
+      "<span>" + next.startText + (next.endText ? " – " + next.endText : "") + (next.room ? '<span class="rm">' + roomsHTML(next.room) + "</span>" : "") + "</span>";
   }
 
   // «Поделиться»: картинка выбранного дня (всегда светлая, с цветами предметов) — в меню «Поделиться» телефона,
   // а где его нет — просто скачивается
   var SHARE_C = ["#2456c7", "#7a3fc2", "#1f8a5b", "#c0541d", "#0d7f95", "#9a6a12", "#b3263a", "#3d8a1f", "#c2387e", "#4b55c2"]; // как .sc0–.sc9 в style.css
-  function shareCanvas(ag, date) {
+  function shareStatus(ag, z) {
+    if ((ag.manual_conflicts && ag.manual_conflicts.length) ||
+        (z && (z.load_failed || (!z.po_raspisaniyu && (!z.ocr_ok || z.ocr_uncertain))))) return "Замены не подтверждены";
+    if (!navigator.onLine || state.savedHit) return "Сохранённая копия · проверьте замены";
+    if (staleHTML()) return "Данные могли устареть · проверьте замены";
+    if (ag.items.concat(ag.cancelled).some(function (it) { return it.manual; })) return "С ручными исправлениями";
+    if (!z) return "Замены пока не опубликованы";
+    if (z.po_raspisaniyu) return "Без замен";
+    return z.changes.length ? "С заменами" : "Для группы замен нет";
+  }
+  function shareCanvas(ag, date, status) {
     var W = 600, P = 24, TX = P + 104, k = 2, font = getComputedStyle(document.body).fontFamily;
     var c = document.createElement("canvas"), x = c.getContext("2d");
     function f(weight, size) { x.font = weight + " " + size + "px " + font; }
-    // перенос по словам, не больше двух строк (вторая — с многоточием)
+    // В конце длинного названия может быть пометка «КОНСУЛЬТАЦИЯ».
+    // Высоту картинки рассчитываем по всем строкам, включая отмены и предупреждения.
     function wrap(text, max) {
       var words = text.split(" "), out = [""];
       words.forEach(function (w) {
         var t = out[out.length - 1] ? out[out.length - 1] + " " + w : w;
         if (x.measureText(t).width <= max || !out[out.length - 1]) out[out.length - 1] = t; else out.push(w);
       });
-      if (out.length > 2) { out = out.slice(0, 2); out[1] += "…"; }
       return out;
     }
     var rows = ag.items.map(function (it) {
       f(600, 20);
       var room = it.room ? String(it.room).split(" / ").map(roomLabel).join(", ") : "";
       var sub = wrap(String(it.subject).split(" / ").map(nice).join(" / "), W - TX - P - (room ? x.measureText(room).width + 16 : 0));
-      return { it: it, room: room, sub: sub, h: 30 + sub.length * 26 + 22 };
+      f(400, 16);
+      var notice = [it.startOnly ? A.timeNotice(it) : "", A.roomNotice(it)].filter(Boolean).join(" ");
+      var notes = notice ? wrap(notice, W - TX - P) : [];
+      return { it: it, room: room, sub: sub, notes: notes, h: 30 + sub.length * 26 + 22 + notes.length * 21 };
     });
     var head = 100, cancel = ag.cancelled.length ? "Отменено: " + ag.cancelled.map(function (z) { return nice(z.subject) + " (" + z.startText + ")"; }).join(", ") : "";
-    var foot = 48 + (cancel ? 24 : 0), H = head + rows.reduce(function (s, r) { return s + r.h; }, 0) + foot;
+    f(400, 14);
+    var cancellations = cancel ? wrap(cancel, W - 2 * P) : [];
+    var foot = 48 + cancellations.length * 21, H = head + rows.reduce(function (s, r) { return s + r.h; }, 0) + foot;
     c.width = W * k; c.height = H * k; x.scale(k, k);
     x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
     var g = x.createLinearGradient(0, 0, W, head); g.addColorStop(0, "#1d47a8"); g.addColorStop(1, "#3b82f6");
@@ -1224,7 +1259,7 @@
       if (i) { x.fillStyle = "#eef0f4"; x.fillRect(0, y, W, 1); }
       x.fillStyle = col; x.fillRect(0, y, 5, r.h);
       x.fillStyle = "#10131a"; f(700, 21); x.fillText(r.it.startText, P, y + 34);
-      x.fillStyle = "#6b7280"; f(400, 16); x.fillText(r.it.endText, P, y + 58);
+      x.fillStyle = "#6b7280"; f(400, 16); x.fillText(r.it.startOnly ? "начало" : r.it.endText, P, y + 58);
       x.fillStyle = "#10131a"; f(600, 20);
       r.sub.forEach(function (l, j) { x.fillText(l, TX, y + 34 + j * 26); });
       var ly = y + 34 + r.sub.length * 26 - 2;
@@ -1234,18 +1269,20 @@
         x.fillStyle = "#9a5b00"; f(600, 15); x.fillText("замена", TX + tw, ly);
       }
       if (r.room) { x.fillStyle = col; f(700, 20); x.textAlign = "right"; x.fillText(r.room, W - P, y + 34); x.textAlign = "left"; }
+      x.fillStyle = "#8b4700"; f(400, 16);
+      r.notes.forEach(function (line, j) { x.fillText(line, TX, ly + 21 * (j + 1)); });
       y += r.h;
     });
     x.fillStyle = "#eef0f4"; x.fillRect(0, y, W, 1);
     x.fillStyle = "#6b7280"; f(400, 14);
-    if (cancel) { x.fillText(wrap(cancel, W - 2 * P)[0], P, y + 28); y += 24; }
-    x.fillText("С заменами · raspisanie-utgt.github.io", P, y + 30);
+    cancellations.forEach(function (line) { x.fillText(line, P, y + 28); y += 21; });
+    x.fillText(status + " · raspisanie-utgt.github.io", P, y + 30, W - 2 * P);
     return c;
   }
   $("shareBtn").addEventListener("click", function () {
     var d = state.shareDay;
     if (!d) return;
-    var url = shareCanvas(d.ag, d.date).toDataURL("image/png"), bin = atob(url.split(",")[1]), bytes = new Uint8Array(bin.length);
+    var url = shareCanvas(d.ag, d.date, shareStatus(d.ag, d.order)).toDataURL("image/png"), bin = atob(url.split(",")[1]), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     // имя файла латиницей: с русскими буквами браузер может молча заменить его на «download»
     var lat = String(state.group).replace(/[А-ЯЁ]/g, function (ch) { return "ABVGDEEZZIIKLMNOPRSTUFHCCSSYYYEUA".charAt("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ".indexOf(ch)) || "X"; });
@@ -1336,14 +1373,24 @@
         (first ? " — первое сохранённое распоряжение на " + esc(C.dayMonth(first)) : "") +
         ". Более ранних замен здесь нет.</span>" + (h.days.length
           ? h.days.length + " " + C.plural(h.days.length, "распоряжение", "распоряжения", "распоряжений") +
-            ". Нажмите на день, чтобы раскрыть." + (mine ? " Группа " + esc(mine) + " выделена." : "")
+            ". Здесь показаны распоряжения. Дополнительные правки владельца видны в расписании." +
+            (mine ? " Группа " + esc(mine) + " выделена." : "")
           : "Архив пока пуст.");
       $("historyList").innerHTML = h.days.map(function (day) {
-        var wd = A.isoWeekday(day.date), names = Object.keys(day.groups);
+        var failed = day.quality === "failed";
+        var wd = A.isoWeekday(day.date), names = failed ? [] : Object.keys(day.groups);
+        var check = day.quality === "check" || names.some(function (g) {
+          return g === "?" || day.groups[g].some(function (r) { return r.uncertain; });
+        });
         names.sort(function (a, b) { return (b === mine) - (a === mine) || a.localeCompare(b, "ru"); });
         var week = (day.title.match(/[12]\s*-?\s*я\s+неделя/i) || [""])[0];
         var count = day.po_raspisaniyu ? "занятия по расписанию" : names.length + " " + C.plural(names.length, "группа", "группы", "групп") +
           (mine && day.groups[mine] ? " · есть " + mine : "");
+        if (failed) count = "Не удалось прочитать";
+        else if (check) count = "Нужна проверка";
+        else if (day.quality === "reviewed") count += " · сверено вручную";
+        var note = failed ? "Распоряжение не удалось прочитать полностью. Список замен не подтверждён." :
+          check ? "В распознанном тексте возможны ошибки. Сверьте строки с распоряжением." : "";
         var rows = names.map(function (g) {
           return day.groups[g].map(function (r, k) {
             var ls = r.lessons || [], cancel = r.subject === A.CANCEL;
@@ -1352,16 +1399,18 @@
             return '<tr class="' + (g === mine ? "mine" : "") + (k === 0 ? " first" : "") + '"><td class="g">' + (k === 0 ? esc(g === "?" ? "группа?" : g) : "") +
               '</td><td class="u">' + esc(when) + (t ? "<small>" + fromMinutes(t.start) + "</small>" : "") + "</td>" +
               '<td class="s' + (cancel ? " cancel" : "") + '">' + (cancel ? "Отменено" : esc(nice(r.subject))) +
-              (r.uncertain ? ' <span class="tag">?</span>' : "") + '</td><td class="r">' + esc(r.room || "") + "</td></tr>";
+              (r.uncertain ? ' <span class="tag">Проверить</span>' : "") + '</td><td class="r">' + esc(r.room || "") + "</td></tr>";
           }).join("");
         }).join("");
         var imgs = (day.images || []).map(function (f) {
           return '<a href="data/history/img/' + esc(f) + '" target="_blank" rel="noopener">картинка распоряжения</a>';
         }).join(" · ");
         return '<details class="hday"><summary><strong>' + esc(A.humanDate(day.date)) + "</strong>" +
-          (week ? " <small>" + esc(week) + "</small>" : "") + '<span class="cnt">' + esc(count) + "</span></summary>" +
+          (week && !failed ? " <small>" + esc(week) + "</small>" : "") + '<span class="cnt">' + esc(count) + "</span></summary>" +
+          (note ? '<p class="himg">⚠ ' + esc(note) + "</p>" : "") +
+          (note && imgs ? '<p class="himg">' + imgs + "</p>" : "") +
           (rows ? '<table><thead><tr><th>Группа</th><th>Урок</th><th>Дисциплина</th><th>Ауд.</th></tr></thead><tbody>' + rows + "</tbody></table>" : "") +
-          (imgs ? '<p class="himg">' + imgs + "</p>" : "") + "</details>";
+          (!note && imgs ? '<p class="himg">' + imgs + "</p>" : "") + "</details>";
       }).join("");
     }).catch(function () { $("historyHint").textContent = "Не удалось загрузить историю."; });
   }
@@ -1497,13 +1546,7 @@
       teacherHeader();
       setTitle(A.humanDate(date));
       $("week").textContent = d.weekday === 7 ? "" : d.week + "-я неделя";
-      var nextFound = false;
-      d.items.forEach(function (it) {
-        if (date !== now.date) return;
-        if (now.minutes >= it.end) it.state = "past";
-        else if (now.minutes >= it.start) it.state = "now";
-        else if (!nextFound) { it.state = "next"; nextFound = true; }
-      });
+      if (date === now.date) A.markNow(d, now.minutes);
 
       var banner = $("banner"), cls = "info", html, where = isDesk() ? "справа" : "ниже"; // где картинка распоряжения
       // распознано неуверенно (у любой группы: перепутанная группа может оказаться чьей угодно) — сверить с картинкой
@@ -1555,11 +1598,12 @@
         if (it.uncertain && !it.maybeCancel) tags += '<span class="tag" title="распознано неуверенно">?</span>';
         var n = lessonsLabel(it.lessons);
         return gapRow + '<article class="lesson tlesson ' + subjColor(it.subject) + " " + (it.state || "") + (it.changed ? " changed" : "") + '" style="--i:' + idx + '">' +
-          '<div class="time">' + it.startText + "<small>" + it.endText + "</small></div>" +
+          lessonTimeHTML(it) +
           '<div><div class="subj">' + subjectsHTML(it.subject) + tags + "</div>" +
           '<div class="who"><span class="groups">' + it.groups.map(esc).join(", ") + "</span>" +
           (n ? ' · <span class="nw">' + n + "</span>" : "") + "</div></div>" +
           '<div class="room">' + (it.rooms.length ? (it.rooms.every(function (r) { return /-\?$/.test(r); }) ? "" : "ауд. ") + it.rooms.map(roomLabel).map(esc).join(", ") : "") + "</div>" +
+          timeNoticeHTML(it) +
           (it.state === "now" ? timerHTML(it, now) : "") + "</article>";
       }).join("") : '<div class="empty">' + (d.holiday ? esc(d.holiday.name) : d.weekday === 7 ? "Выходной" : "Пар нет") + "</div>";
 
@@ -2153,7 +2197,7 @@
           return teacherDay(now.date).then(function (d) {
             if (outdated(token)) return;
             var last = d.items[d.items.length - 1];
-            if (d.weekday === 7 || !last || now.minutes >= last.end) state.offset = nextOffset(now);
+            if (d.weekday === 7 || !last || (!last.startOnly && now.minutes >= last.end)) state.offset = nextOffset(now);
             render(true);
           });
         });
@@ -2176,7 +2220,7 @@
           if (!params.get("date")) {
             var today = build(now.date, s, zamenaForGroup(r[1], wanted));
             var last = today.items[today.items.length - 1];
-            if (today.weekday === 7 || !last || now.minutes >= last.end) state.offset = nextOffset(now);
+            if (today.weekday === 7 || !last || (!last.startOnly && now.minutes >= last.end)) state.offset = nextOffset(now);
           }
           render(true);
         });

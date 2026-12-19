@@ -115,7 +115,7 @@
   flex: 0 0 38px; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
   font-style: normal; font-size: 20px; background: var(--accent-soft);
 }
-.desk .tile span { min-width: 0; overflow-wrap: break-word; }
+.desk .tile > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .desk .tile b { display: block; font-size: 15px; line-height: 1.25; }
 .desk .tile small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
 .desk .tile small .on { color: var(--ok); font-weight: 600; }
@@ -123,6 +123,7 @@
 /* правый столбец узкий — иконка над текстом, чтобы длинные названия влезали */
 @media (max-width: 1400px) {
   .desk .tile { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .desk .tile > span { align-self: stretch; }
   .desk .tile b { font-size: 14.5px; }
 }
 
