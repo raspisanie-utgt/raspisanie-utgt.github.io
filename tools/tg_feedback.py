@@ -10,6 +10,7 @@
 фильтр не выявляет все возможные личные сведения. Id чата нужен лишь на время запуска,
 чтобы сразу ответить «спасибо», и нигде не записывается — поэтому позже ответить человеку нельзя.
 """
+import hmac
 import os
 import re
 import sys
@@ -122,6 +123,27 @@ class Repo:
             if r.status_code not in (201, 422):  # 422 — метка уже есть
                 r.raise_for_status()
 
+    def published(self, marker, since):
+        # A previous POST can succeed even when its HTTP response or Telegram ACK is lost.
+        # Read the issue list directly (including closed reports), not the search index.
+        params = {"state": "all", "per_page": 100, "sort": "created", "direction": "desc"}
+        if type(since) is int and 0 < since <= time.time():
+            params["since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(max(0, since - 300)))
+        for page in range(1, 11):
+            r = self.s.get(f"https://api.github.com/repos/{self.repo}/issues", headers=self.h,
+                           params=dict(params, page=page), timeout=30)
+            r.raise_for_status()
+            issues = r.json()
+            if not isinstance(issues, list):
+                raise RuntimeError("Не удалось проверить повтор обращения")
+            for item in issues:
+                if ("pull_request" not in item and item.get("user", {}).get("login") == "github-actions[bot]"
+                        and (item.get("body") or "").rstrip().endswith(marker)):
+                    return True
+            if "next" not in r.links:
+                return False
+        raise RuntimeError("Проверка повтора обращения не завершена")
+
     def create_issue(self, title, body, labels, assignees=()):
         data = {"title": title, "body": body, "labels": labels}
         if assignees:
@@ -149,7 +171,7 @@ def run(bot, repo, log=print, assignee=None):
     created, done = 0, None
     try:
         for u in updates:
-            created += handle(u.get("message"), bot, repo, log, assignee)
+            created += handle(u.get("message"), bot, repo, log, assignee, u["update_id"])
             done = u["update_id"]
     finally:
         # подтверждаем Telegram только то, что уже обработано, — без дублей при сбое
@@ -168,7 +190,7 @@ def say(bot, chat, text, log):
         log(f"не удалось ответить в чат: {e!r}")
 
 
-def handle(msg, bot, repo, log, assignee=None):
+def handle(msg, bot, repo, log, assignee=None, update_id=None):
     """Одно сообщение. True, если создана задача."""
     if not msg or msg.get("chat", {}).get("type") != "private":
         return False
@@ -194,6 +216,16 @@ def handle(msg, bot, repo, log, assignee=None):
         return False
     if SPAM_LABEL in issue[2]:
         return False
+    if update_id is not None:
+        # No chat ID, sender, raw Telegram ID or message text in the replay marker.
+        data = f"utgt-report-v1:{update_id}:{msg.get('date', 0)}".encode("ascii")
+        digest = hmac.digest(bot.token.encode(), data, "sha256").hex()
+        marker = f"<!-- utgt-report:{digest} -->"
+        if repo.published(marker, msg.get("date")):
+            log("обращение уже зарегистрировано")
+            return False
+        title, body, labels = issue
+        issue = title, body + "\n\n" + marker, labels
     number = repo.create_issue(*issue, assignees=[assignee] if assignee else [])
     log(f"создано обращение #{number}")
     say(bot, chat, THANKS, log)
