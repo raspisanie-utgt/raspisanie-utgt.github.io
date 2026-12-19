@@ -1,9 +1,9 @@
 {
- "failures": 51,
+ "failures": 52,
  "failing": [
   "scrape"
  ],
  "since": "2026-12-19T12:27+03:00",
- "last_check": "2026-12-20T01:49+03:00",
+ "last_check": "2026-12-20T02:05+03:00",
  "issue_open": true
 }
