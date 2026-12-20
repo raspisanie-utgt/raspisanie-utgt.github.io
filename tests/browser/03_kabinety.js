@@ -1,6 +1,7 @@
 // Подсказки «Ауд. …: этаж» в неделе у всех групп; кабинеты без этажа
 const { read, URL, groups, zdays, launch, page, report, tab } = require('./lib');
-const R = read('data/rooms.json').rooms;
+const directory = read('data/rooms.json'), R = directory.rooms;
+const pending = new Set(directory.other_rooms || []);
 (async () => {
   const b = await launch(); const problems = []; let ok = 0; const noFloor = {};
   const p = await page(b, { now: false });
@@ -15,6 +16,9 @@ const R = read('data/rooms.json').rooms;
       if (room === '?') { r.det.includes('Кабинет на уточнении') ? ok++ : problems.push(g + ' ' + date + ': «?» без «Кабинет на уточнении»'); continue; }
       if (/^корп/.test(room)) { /уточнении/.test(r.det) ? ok++ : problems.push(g + ' ' + room + ' без «на уточнении»'); continue; }
       if (R[room]) { r.det.includes('Ауд. ' + room + ': ' + R[room]) ? ok++ : problems.push(g + ' ' + date + ' ' + room + ': нет подсказки об этаже'); }
+      else if (pending.has(room)) {
+        r.det.includes('Ауд. ' + room + ': этаж уточняется') ? ok++ : problems.push(g + ' ' + date + ' ' + room + ': не показано, что этаж уточняется');
+      }
       else { (noFloor[room] = noFloor[room] || new Set()).add(g); }
     }
   }

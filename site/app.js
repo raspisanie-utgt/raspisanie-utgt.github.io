@@ -127,7 +127,13 @@
       loadJSON("data/news.json").catch(function () { return { items: [] }; }),
       loadJSON("data/teachers.json").catch(function () { return { by_short: {} }; }),
       loadJSON("data/info.json").catch(function () { return null; }),
-      loadJSON("data/rooms.json").catch(function () { return {}; })
+      loadJSON("data/rooms.json").then(function (directory) {
+        directory.rooms = directory.rooms || {};
+        (directory.other_rooms || []).forEach(function (number) {
+          if (!directory.rooms[number]) directory.rooms[number] = "этаж уточняется";
+        });
+        return directory;
+      }).catch(function () { return {}; })
     ]).then(function (r) {
       // открытая вкладка живёт неделями: новый семестр, перезалитый PDF, поправленная нумерация недель —
       // файлы групп берём заново, если поменялся список групп или наступил новый день
