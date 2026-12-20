@@ -1,0 +1,150 @@
+<div class="snake-scene" aria-hidden="true">
+  <svg class="snake-sky" width="100%" height="100%">
+    <defs>
+      <path id="sn-glint" d="M0 -6Q.5 -.6 5 0Q.5 .6 0 6Q-.5 .6 -5 0Q-.5 -.6 0 -6"/>
+      <pattern id="sn-stars" width="297" height="219" patternUnits="userSpaceOnUse">
+        <path stroke="#bce9ff" stroke-width="2.4" stroke-linecap="round" opacity=".66" d="M12 48h.1M62 192h.1M142 31h.1M253 151h.1M102 91h.1M232 45h.1M199 124h.1M135 202h.1M23 148h.1"/>
+        <path stroke="#8acffa" stroke-width="1.6" stroke-linecap="round" opacity=".43" d="M70 31h.1M105 67h.1M219 89h.1M277 187h.1M98 154h.1M284 131h.1M144 124h.1M47 98h.1M166 168h.1M188 49h.1M267 9h.1M14 203h.1M2 4h.1"/>
+        <use href="#sn-glint" fill="#e1faff" x="42" y="83"/>
+        <use href="#sn-glint" fill="#ffe5ab" x="176" y="143"/>
+        <circle cx="261" cy="58" r="2" fill="#bbfaff" opacity=".59"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#sn-stars)"/>
+  </svg>
+  <svg class="snake-moon" viewBox="0 0 120 118">
+    <circle cx="56" cy="60" r="54" fill="#ffeec3" opacity=".045"/>
+    <circle cx="56" cy="60" r="44" fill="#ffeec3" opacity=".07"/>
+    <path d="M62 23a37 37 0 1 0 27 58A38 38 0 0 1 62 23" fill="#fff1bf"/>
+    <use href="#sn-glint" x="77" y="50" fill="#fff6cc"/><use href="#sn-glint" x="102" y="22" fill="#9ae5ff"/>
+  </svg>
+  <svg class="snake-valley" viewBox="0 0 1440 350" preserveAspectRatio="none">
+    <defs>
+      <g id="sn-fir">
+        <path d="M-4 0v-32h8V0M0-143l20 48-8-3 17 40-11-3 21 45q-40 12-78 0l20-44-11 3 19-42-9 4z" fill="currentColor"/>
+        <path d="M0-143l12 29-8-2-5 5-6-4-7 6zm-15 58 11-2 7-5 6 6 7 1 4 9-10-2-8 3-10-3-13 6zm-8 35 13-1 6-4 9 2 6 5 12-2 5 10-12-2-6 4-13-5-12 5-14-1z" fill="#ace4f8"/>
+      </g>
+      <g id="sn-pines">
+        <use href="#sn-fir" transform="translate(0 10) scale(.72)"/>
+        <use href="#sn-fir" transform="translate(43 4) scale(1.09)"/>
+        <use href="#sn-fir" transform="translate(85 9) scale(.6)"/>
+        <use href="#sn-fir" transform="translate(113 -12) scale(.74)"/>
+        <use href="#sn-fir" transform="translate(142 0) scale(.94)"/>
+      </g>
+      <g id="sn-lodge">
+        <path d="M37-65v-24h11v27" fill="#3c354a"/><path d="M34-89h17" stroke="#deeefe" stroke-width="6" stroke-linecap="round"/>
+        <path d="M-50 0v-44l35-39 34 39V0" fill="#482e49"/>
+        <path d="M19-48h49V0H19z" fill="#293451"/>
+        <path d="M-15-82H36L74-44H18Z" fill="#6ba6d4"/>
+        <path d="M-56-43l41-42h53l37 42H23L-15-81" fill="none" stroke="#eaf9ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M-41-34h18v20h-18zm38 0h13v34H-3zm34 2h11v15H31zm19 0h10v15H50z" fill="#ffb452"/>
+        <circle cx="-15" cy="-55" r="6" fill="#ffe188"/>
+        <path stroke="#fff5aa" stroke-width="3" d="M-37-29h10M-37-24h10M33-29h7M52-29h6"/>
+        <path stroke="#70384b" stroke-width="2" d="M-32-34v20m-9-10h18"/>
+      </g>
+    </defs>
+    <path d="M0 94 82 48 244 140 320 88 471 171 623 90 802 173 1015 49 1164 119 1330 20 1440 88V350H0" fill="#326494"/>
+    <path d="M0 94 82 48 159 92l-64-18-9 7-12-11zM244 140 320 88 423 145l-85-31-23 4-19-2zm605 6 166-97 149 70-110-33-28 9-12-18zm340-42 141-84 110 68-86-34-17 10-11-16-41 23z" fill="#69a3c6"/>
+    <path d="M0 125q155 12 292 57t296 3l269 1q169 62 383-52t200-43v259H0" fill="#25537c"/>
+    <g color="#25537c" opacity=".52">
+      <use href="#sn-pines" transform="translate(82 174) scale(.43)"/><use href="#sn-pines" transform="translate(251 199) scale(.48)"/>
+      <use href="#sn-pines" transform="translate(375 200) scale(.37)"/><use href="#sn-pines" transform="translate(897 217) scale(.54)"/>
+      <use href="#sn-pines" transform="translate(1113 197) scale(.51)"/><use href="#sn-pines" transform="translate(1191 169) scale(.59)"/>
+    </g>
+    <path d="M0 186Q103 140 301 198T768 204T1110 192T1440 167V350H0Z" fill="#6c9fc5"/>
+    <g color="#12365c">
+      <use href="#sn-pines" transform="translate(-5 215) scale(1.21)"/>
+      <use href="#sn-lodge" transform="translate(249 228) scale(.97)"/>
+      <use href="#sn-pines" transform="translate(333 244) scale(.76)"/>
+      <use href="#sn-lodge" transform="translate(505 246) scale(.78)"/>
+      <use href="#sn-pines" transform="translate(854 230) scale(.91)"/>
+      <use href="#sn-lodge" transform="translate(1152 229) scale(1.08)"/>
+      <use href="#sn-pines" transform="translate(1276 216) scale(1.4)"/>
+    </g>
+    <path d="M0 186Q131 202 301 224T677 247T1129 220T1440 181V350H0" fill="#c6edff"/>
+    <path d="M0 236Q293 196 541 272T968 255T1440 200V350H0" fill="#8fb9e5"/>
+    <path d="M0 203Q313 237 464 285T902 280T1440 242V350H0" fill="#5181b6"/>
+    <g color="#0a2547">
+      <use href="#sn-fir" transform="translate(38 323) scale(2.06)"/>
+      <use href="#sn-fir" transform="translate(165 301) scale(1.18)"/>
+      <use href="#sn-fir" transform="translate(309 350) scale(.91)"/>
+      <use href="#sn-fir" transform="translate(418 344) scale(1.32)"/>
+      <use href="#sn-fir" transform="translate(590 336) scale(.72)"/>
+      <use href="#sn-fir" transform="translate(933 337) scale(1.02)"/>
+      <use href="#sn-fir" transform="translate(1004 332) scale(1.49)"/>
+      <use href="#sn-fir" transform="translate(1244 293) scale(1.12)"/>
+      <use href="#sn-fir" transform="translate(1399 304) scale(1.94)"/>
+    </g>
+    <path d="M0 275Q74 268 295 319T840 325T1192 295T1440 244V350H0" fill="#13355e"/>
+  </svg>
+</div>
+<div class="snake-box">
+  <div class="snake-top">
+    <div class="snake-brand">
+      <svg viewBox="0 0 76 74" aria-hidden="true" class="snake-mascot">
+        <path d="M35 42Q22 67 52 62C65 60 64 54 72 52Q74 73 38 71Q5 68 18 42" fill="#21a784"/>
+        <path d="M39 44Q31 61 47 61Q25 70 27 41" fill="#d2f592"/>
+        <path d="M17 44Q33 41 41 48L37 56Q24 53 16 53Z" fill="#eb4256"/>
+        <path d="M17 49 9 60 20 63 26 49" fill="#ff5464"/><path d="m13 55 9 3" stroke="#fff5df" stroke-width="3"/>
+        <path d="M16 33Q17 14 42 17Q55 17 59 29C74 36 62 51 41 49Q12 48 16 33Z" fill="#79eca1" stroke="#113955" stroke-width="2"/>
+        <path d="M33 42Q46 48 59 42Q56 49 41 49Q33 48 33 42" fill="#d4ffa8"/>
+        <circle cx="42" cy="32" r="5.6" fill="#0b2643"/><circle cx="43" cy="30" r="2.1" fill="#fff"/>
+        <ellipse cx="32" cy="39" rx="4.3" ry="2.4" fill="#ff8b89"/>
+        <path d="M55 35h.4M61 35h.2M46 40q3 4 8 1" stroke="#173858" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+        <path d="M14 25Q16-2 38 4L54 18 22 27Q16 13 9 21Z" fill="#e6284b"/>
+        <path d="M13 15Q23-2 38 4L52 16 25 21Q20 9 13 15" fill="#ff5264"/>
+        <path d="M15 28Q33 16 53 18" fill="none" stroke="#f4ffff" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="9" cy="19" r="7" fill="#f3ffff"/>
+      </svg>
+      <h2 id="snake-title"><small>Новогодняя</small>Змейка</h2>
+    </div>
+    <div class="snake-score" aria-live="polite" aria-atomic="true">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+        <path d="M16 10C-2 12 9-7 16 10C24-7 34 12 16 10Z" fill="none" stroke="#ffcd55" stroke-width="3.3"/>
+        <rect x="4" y="12" width="24" height="18" rx="3" fill="#f43855"/>
+        <rect x="2" y="9" width="28" height="7" rx="2" fill="#ff6772"/>
+        <path d="M13 9h6v21h-6Z" fill="#ffdb66"/>
+      </svg>
+      <span class="snake-info"></span>
+    </div>
+    <button class="snake-pause" type="button" aria-label="Пауза">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sn-bars" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="sn-arrow" d="M6 3l15 9-15 9z"/></svg>
+    </button>
+    <button class="snake-close" type="button" aria-label="Закрыть">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="snake-ice">
+    <svg viewBox="0 0 450 44" class="snake-lights" aria-hidden="true">
+      <defs>
+        <g id="sn-lamp">
+          <rect x="-3" y="0" width="6" height="6" rx="1.3" fill="#122d43"/>
+          <circle cy="10" r="11" opacity=".13"/>
+          <path d="M0 4c7 0 6 13 0 13S-7 4 0 4"/>
+          <path d="M-2 8v3" stroke="#fff" stroke-linecap="round" stroke-width="2" opacity=".75"/>
+        </g>
+      </defs>
+      <path d="M2 23Q12 14 26 20Q42 8 72 17Q97 12 120 21Q138 23 162 19Q187 11 207 18Q226 17 238 22Q270 13 307 20Q321 13 348 20Q362 15 388 20Q422 11 448 23Q440 28 415 26L406 32 403 26H84L78 33 75 26H21Q8 27 2 23" fill="#dcf6ff"/>
+      <path d="M1 22Q9 16 26 19Q42 7 72 16L100 15Q79 19 41 20Q21 19 1 22M241 21Q270 11 307 19L283 18Z" fill="white"/>
+      <path d="M4 5Q112 29 224 6Q339 28 446 5" stroke="#072441" fill="none" stroke-width="3"/>
+      <use href="#sn-lamp" fill="#ff6578" x="20" y="8"/>
+      <use href="#sn-lamp" fill="#ffda59" x="61" y="14"/>
+      <use href="#sn-lamp" fill="#4bebbd" x="102" y="16"/>
+      <use href="#sn-lamp" fill="#9b93ff" x="143" y="15"/>
+      <use href="#sn-lamp" fill="#ff6578" x="184" y="12"/>
+      <use href="#sn-lamp" fill="#ffda59" x="225" y="5"/>
+      <use href="#sn-lamp" fill="#47eac2" x="266" y="12"/>
+      <use href="#sn-lamp" fill="#ff6578" x="307" y="15"/>
+      <use href="#sn-lamp" fill="#ffda59" x="348" y="16"/>
+      <use href="#sn-lamp" fill="#9b93ff" x="389" y="13"/>
+      <use href="#sn-lamp" fill="#4bebbd" x="430" y="7"/>
+    </svg>
+    <canvas tabindex="0" aria-label="Поле змейки, 15 на 15 клеток. Соберите 7 подарков." aria-describedby="snake-help"></canvas>
+    <div class="snake-message" role="status" hidden></div>
+    <div class="snake-win" role="status" hidden><b>67</b><span>Все подарки собраны!</span></div>
+  </div>
+  <div class="snake-foot">
+    <button class="snake-action" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9Z"/></svg><span></span></button>
+    <p class="snake-hint" id="snake-help"></p>
+  </div>
+</div>

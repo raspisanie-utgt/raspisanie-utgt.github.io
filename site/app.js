@@ -1755,6 +1755,11 @@
   }
 
   function openPicker() {
+    // При первом открытии ссылки на игру список групп может прийти уже во время партии.
+    if (document.documentElement.classList.contains("snake-on")) {
+      document.addEventListener("snakeclose", openPicker, { once: true });
+      return;
+    }
     if (!state.data) return;
     state.pickWho = state.teacher ? "teacher" : "group";
     drawPicker();
@@ -1989,15 +1994,26 @@
   });
 
   // Пасхалка — змейка: W A S D подряд на клавиатуре или 5 быстрых нажатий на плашку «Неофициальный сайт».
-  // Сама игра в snake.js и грузится только в этот момент — обычной загрузке сайта не мешает.
-  function openSnake() {
-    if (window.Snake) { window.Snake.open(); return; }
+  // По прямой ссылке ?game=snake ждём первого хода. Обычный вход в расписание не загружает игру.
+  function openSnake(ready) {
+    if (window.Snake) { window.Snake.open(ready); return; }
+    if ($("snakeScript")) return;
     var sc = document.createElement("script");
+    sc.id = "snakeScript";
     sc.src = "snake.js?v=" + SNAKE_V;
-    sc.onload = function () { window.Snake.open(); };
+    sc.onload = function () { window.Snake.open(ready); };
+    sc.onerror = function () { sc.remove(); };
     document.head.appendChild(sc);
   }
   (function () {
+    if (params.get("game") === "snake") {
+      document.addEventListener("snakeclose", function () {
+        params.delete("game");
+        var q = params.toString();
+        history.replaceState(history.state, "", location.pathname + (q ? "?" + q : "") + location.hash);
+      }, { once: true });
+      openSnake(true);
+    }
     var typed = "";
     document.addEventListener("keydown", function (e) {
       if (e.target.closest && e.target.closest("input, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;

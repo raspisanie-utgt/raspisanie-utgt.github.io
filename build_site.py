@@ -58,6 +58,20 @@ def minify_assets(out):
         f.write_text(rcssmin.cssmin(f.read_text(encoding="utf-8")), encoding="utf-8")
 
 
+def bundle_snake(out):
+    """Один файл по запросу. Страница расписания не загружает стили и рисунки игры."""
+    game, css, html = (out / ("snake." + ext) for ext in ("js", "css", "html"))
+    script = game.read_text(encoding="utf-8")
+    if script.count("SNAKE_MARKUP") != 1:
+        raise ValueError("Нет однозначного места для разметки змейки")
+    markup = "<style>" + css.read_text(encoding="utf-8") + "</style>"
+    markup += re.sub(r">\s+<", "><", html.read_text(encoding="utf-8").strip())
+    game.write_text(script.replace("SNAKE_MARKUP", json.dumps(markup, ensure_ascii=False)), encoding="utf-8")
+    # Это копии внутри каталога сборки. Обе уже включены в snake.js.
+    css.unlink()
+    html.unlink()
+
+
 def inline_preload(out):
     """В index.html — какие файлы у групп и на какие дни есть замены: страница начинает грузить их сразу."""
     group_dir = out / "data" / "groups"
@@ -251,6 +265,7 @@ def build(out=ROOT / "_site", scrape_ok=True):
     webp_images(out / "data" / "zameny")
     inline_preload(out)
     minify_assets(out)
+    bundle_snake(out)
     # змейка грузится из app.js по требованию — версия её файла вписывается туда же (до хэша самого app.js)
     snake = hashlib.sha1((out / "snake.js").read_bytes()).hexdigest()[:8]
     app = out / "app.js"
