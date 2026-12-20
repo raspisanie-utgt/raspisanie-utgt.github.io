@@ -230,7 +230,7 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
 
   // Переключаем вёрстку в момент между выбором группы и ответом сервера.
   // В воскресенье при первом показе нужно дождаться данных и выбрать понедельник.
-  await step('смена ширины во время загрузки группы', async () => {
+  for (const picker of [false, true]) await step('смена ширины при входе ' + (picker ? 'из списка' : 'по ссылке'), async () => {
     const p = await page(b, { mob: false, now: false });
     let release, requests = 0;
     const waiting = new Promise(resolve => { release = resolve; });
@@ -241,7 +241,8 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
         await waiting;
         await route.continue();
       });
-      await p.goto(URL + '?group=' + encodeURIComponent('11-А'), { waitUntil: 'domcontentloaded' });
+      await p.goto(URL + (picker ? '' : '?group=' + encodeURIComponent('11-А')), { waitUntil: 'domcontentloaded' });
+      if (picker) await p.click('#courses button[data-group="11-А"]');
       await p.waitForFunction(() => localStorage.getItem('utgt-group') === '11-А');
       await p.setViewportSize({ width: 1366, height: 800 });
       await p.waitForFunction(() => document.documentElement.classList.contains('desk'));

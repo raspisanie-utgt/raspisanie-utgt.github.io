@@ -324,6 +324,10 @@
   // уже не рисуется (на медленном интернете иначе мог показаться не тот день)
   function outdated(token) { return token !== render.token; }
   function render(animate) {
+    // Пока определяем первый учебный день, поворот экрана и таймер не должны
+    // отменять выбор. Явное нажатие на вкладку по-прежнему важнее.
+    if (state.needsFirstDay && !animate) return;
+    state.needsFirstDay = false;
     drawMyGroup();
     var now = A.moscowNow(), token = render.token = (render.token || 0) + 1;
     setClock(now.time);
@@ -1802,6 +1806,7 @@
   }
 
   function setTeacher(name) {
+    var first = !state.group && !state.teacher;
     state.teacher = name;
     state.group = null;
     store(WHO_KEY, "teacher");
@@ -1809,7 +1814,7 @@
     params.delete("group");
     params.set("teacher", name);
     history.replaceState(null, "", "?" + params.toString());
-    render(true);
+    renderSelection(first);
   }
 
   // ---------- выбор группы ----------
@@ -1917,7 +1922,8 @@
   }
 
   function setGroup(name) {
-    if (!state.group && !state.teacher && !homeGroup()) saveHomeGroup(name);
+    var first = !state.group && !state.teacher;
+    if (first && !homeGroup()) saveHomeGroup(name);
     state.group = name;
     state.teacher = null;
     store(STORE_KEY, name);
@@ -1926,11 +1932,10 @@
     params.delete("teacher");
     params.set("group", name);
     history.replaceState(null, "", "?" + params.toString());
-    render(true);
+    renderSelection(first);
   }
 
-  // Список преподавателей собирается из расписаний всех групп — грузим заранее, пока окно открывается,
-  // чтобы первое нажатие «Я преподаватель» не подтормаживало
+  // Для списка преподавателей нужны все группы. Грузим по запросу и делим результат с поиском.
   function loadTeacherList() {
     if (!loadTeacherList.p) loadTeacherList.p = allGroups().then(function (gs) { state.teacherList = Teachers.list(gs); },
       function (e) { loadTeacherList.p = null; throw e; }); // без интернета — попробуем снова при следующем нажатии
@@ -2323,6 +2328,31 @@
     setTitle(A.humanDate(params.get("date") || now.date));
   })();
 
+  // Первый выбор из списка, сохранённая группа и прямая ссылка открывают один день.
+  // При смене группы на уже открытом расписании сохраняем выбранную вкладку.
+  function renderSelection(first) {
+    if (!first) return render(true);
+    var token = render.token;
+    showFirstDay(token).catch(function () { renderFailure(token); });
+  }
+
+  function showFirstDay(token) {
+    if (params.get("date")) { render(true); return Promise.resolve(); }
+    var now = A.moscowNow(), group = state.group;
+    // При сбое оставляем флаг, чтобы «Повторить» тоже выбрало учебный день.
+    state.needsFirstDay = true;
+    var day = state.teacher ? teacherDay(now.date) :
+      Promise.all([scheduleFor(group), zamenaFor(now.date)]).then(function (r) {
+        return build(now.date, r[0], zamenaForGroup(r[1], group));
+      });
+    return day.then(function (today) {
+      if (outdated(token)) return;
+      var last = today.items[today.items.length - 1];
+      if (today.weekday === 7 || !last || (!last.startOnly && now.minutes >= last.end)) state.offset = nextOffset(now);
+      render(true);
+    });
+  }
+
   function initialize(token) {
     return load().then(function () {
       if (outdated(token)) return;
@@ -2336,14 +2366,7 @@
           state.teacher = wantedT;
           store(WHO_KEY, "teacher");
           store(TEACHER_KEY, wantedT);
-          var now = A.moscowNow();
-          if (params.get("date")) return render(true);
-          return teacherDay(now.date).then(function (d) {
-            if (outdated(token)) return;
-            var last = d.items[d.items.length - 1];
-            if (d.weekday === 7 || !last || (!last.startOnly && now.minutes >= last.end)) state.offset = nextOffset(now);
-            render(true);
-          });
+          return showFirstDay(token);
         });
       }
       promoteStored();  // расписание на сайте уже на новый учебный год — группа тоже
@@ -2357,17 +2380,7 @@
         state.group = wanted;
         store(STORE_KEY, wanted);
         store(YEAR_KEY, String(studyYearNow()));
-        // пары на сегодня закончились (с учётом замен) — молча открываем «Завтра»
-        return Promise.all([scheduleFor(wanted), params.get("date") ? null : zamenaFor(A.moscowNow().date)]).then(function (r) {
-          if (outdated(token)) return;
-          var s = r[0], now = A.moscowNow();
-          if (!params.get("date")) {
-            var today = build(now.date, s, zamenaForGroup(r[1], wanted));
-            var last = today.items[today.items.length - 1];
-            if (today.weekday === 7 || !last || (!last.startOnly && now.minutes >= last.end)) state.offset = nextOffset(now);
-          }
-          render(true);
-        });
+        return showFirstDay(token);
       }
       openPicker();
     }).then(function () {
@@ -2382,6 +2395,7 @@
     var token = render.token;
     state.reloading = true;
     var pending = state.initialized ? load().then(function () {
+      if (state.needsFirstDay) return showFirstDay(token);
       if (state.group || state.teacher) render(animate);
     }) : initialize(token);
     pending.then(function () { state.reloading = false; }, function () {
