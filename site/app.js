@@ -134,7 +134,10 @@
       var sig = JSON.stringify(r[0]) + A.moscowNow().date;
       // После офлайн-кэша проверяем и расписания групп, даже если их список не менялся.
       if (state.savedHit && !state.teacher) state.refreshingSavedGroup = state.group;
-      if (state.savedHit || (state.groupsSig && state.groupsSig !== sig)) state.schedules = {};
+      if (state.savedHit || (state.groupsSig && state.groupsSig !== sig)) {
+        state.schedules = {};
+        state.loadingSchedules = {};
+      }
       state.savedHit = saved;
       state.groupsSig = sig;
       state.indexFailed = !r[2];
@@ -163,7 +166,12 @@
   function scheduleFor(name) {
     var schedules = state.schedules;
     if (schedules[name]) return Promise.resolve(schedules[name]);
-    return getJSON("data/groups/" + groupInfo(name).file).then(function (s) {
+    // Вкладка дня и соседние колонки дожидаются общего запроса. При смене
+    // версии расписания старый запрос может завершиться только в старом кэше.
+    var pending = state.loadingSchedules || (state.loadingSchedules = {});
+    if (pending[name]) return pending[name];
+    pending[name] = getJSON("data/groups/" + groupInfo(name).file).then(function (s) {
+      delete pending[name];
       schedules[name] = s;
       // The fresh group index alone cannot validate a cached timetable or its questions.
       if (schedules === state.schedules && state.refreshingSavedGroup === name) {
@@ -171,7 +179,11 @@
         drawNet();
       }
       return s;
+    }, function (err) {
+      delete pending[name];
+      throw err;
     });
+    return pending[name];
   }
 
   // Замены на дату. Не загрузились (обрыв связи, нет сохранённой копии) — это не «замен нет»:
@@ -1583,7 +1595,7 @@
   window.addEventListener("online", function () {
     reloadSchedule(false);
   });
-  window.addEventListener("offline", function () { if (state.data) render(); });
+  window.addEventListener("offline", redrawIfReady);
   if ("serviceWorker" in navigator) {
     // чуть позже загрузки: на слабом интернете сохранение для офлайна не отнимает скорость у первой страницы
     window.addEventListener("load", function () {
@@ -2218,8 +2230,12 @@
     // переключились снизу длинной страницы — вернуть наверх, к заголовку с датой
     window.scrollTo(0, 0);
   });
-  // компьютер ↔ телефон (desktop.js): второй столбец и полоса дней появляются или убираются
-  window.addEventListener("utgt-desk", function () { if (state.group || state.teacher) render(); });
+  // Пока грузится расписание, первый показ ещё выбирает дату с учётом замен.
+  // Техническая перерисовка не должна отменять этот выбор, как нажатие на день.
+  function redrawIfReady() {
+    if (state.initialized && (state.group || state.teacher)) render();
+  }
+  window.addEventListener("utgt-desk", redrawIfReady);
 
   // Сайт открыт во встроенном браузере ВК / Телеграма / Инстаграма — плашка «Открыть в Хроме» (Андроид)
   // или подсказка «Открыть в Safari» (Айфон: перебросить в другой браузер оттуда нельзя). Закрыли — не показываем неделю.

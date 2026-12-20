@@ -228,6 +228,31 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
     P.push(...p.errs.map((x) => T + x)); await p.ctx.close();
   }
 
+  // Переключаем вёрстку в момент между выбором группы и ответом сервера.
+  // В воскресенье при первом показе нужно дождаться данных и выбрать понедельник.
+  await step('смена ширины во время загрузки группы', async () => {
+    const p = await page(b, { mob: false, now: false });
+    let release, requests = 0;
+    const waiting = new Promise(resolve => { release = resolve; });
+    try {
+      await p.clock.setFixedTime(new Date('2026-12-20T17:00:00+03:00'));
+      await p.route('**/data/groups/11a.json*', async route => {
+        requests++;
+        await waiting;
+        await route.continue();
+      });
+      await p.goto(URL + '?group=' + encodeURIComponent('11-А'), { waitUntil: 'domcontentloaded' });
+      await p.waitForFunction(() => localStorage.getItem('utgt-group') === '11-А');
+      await p.setViewportSize({ width: 1366, height: 800 });
+      await p.waitForFunction(() => document.documentElement.classList.contains('desk'));
+      release();
+      await p.waitForSelector('#list .lesson, #list .empty');
+      ok((await p.innerText('#title')).includes('21 декабря'), 'при смене ширины воскресенье вытеснило понедельник');
+      ok(requests === 1, 'при первом показе загружаем группу ' + requests + ' раз вместо одного');
+      P.push(...p.errs);
+    } finally { release(); await p.ctx.close(); }
+  });
+
   // счётчик: раз в день, автопроверки не считаются
   await (async () => {
     const ctx = await b.newContext({ viewport: { width: 393, height: 800 } }); const hits = [];
