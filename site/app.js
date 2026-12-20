@@ -810,7 +810,10 @@
     if (kind === "where") { body.innerHTML = ""; body.appendChild($("whereBox")); }
     else body.innerHTML = panelHTML(kind, A.moscowNow());
     if (p.showModal) p.showModal(); else p.setAttribute("open", "");
-    if (kind === "where") $("whereInput").focus();
+    if (kind === "where") {
+      refreshWhere(A.moscowNow());
+      $("whereInput").focus();
+    }
   }
   $("tiles").addEventListener("click", function (e) {
     var t = e.target.closest("[data-tile]");
@@ -872,6 +875,11 @@
   // какой предмет совпал. Без запроса — кнопки преподавателей своей группы.
   function drawWhereList() {
     var q = $("whereInput").value.trim().toLowerCase().replace(/ё/g, "е"), list = $("whereList");
+    if (state.whereFailed) {
+      list.innerHTML = '<small role="alert">Не удалось загрузить список преподавателей.</small>' +
+        '<button type="button" class="retry-where">Повторить</button>';
+      return;
+    }
     if (!state.teacherList) { list.innerHTML = '<small>Загрузка списка преподавателей…</small>'; return; }
     var low = function (x) { return String(x).toLowerCase().replace(/ё/g, "е"); };
     var hits;
@@ -928,8 +936,12 @@
     if (initWhere.done) return;
     initWhere.done = true;
     state.whereT = store(WHERE_KEY) || null;
+    $("whereD").addEventListener("toggle", function () {
+      if (this.open) refreshWhere(A.moscowNow());
+    });
     $("whereInput").addEventListener("input", drawWhereList);
     $("whereList").addEventListener("click", function (e) {
+      if (e.target.closest(".retry-where")) return refreshWhere(A.moscowNow());
       var b = e.target.closest("button[data-where]");
       if (!b) return;
       // повторное нажатие на выбранную фамилию — убрать ответ
@@ -940,10 +952,14 @@
       drawWhere();
     });
   }
-  // при каждом обновлении «Полезного»: свои преподаватели для быстрых кнопок и свежий ответ раз в минуту
+  // Для поиска нужны расписания всех групп. Не загружаем их, пока панель закрыта.
+  // Полную копию для офлайна независимо сохраняет sw.js.
   function refreshWhere(now) {
     initWhere();
     $("whereD").hidden = false;
+    if (!$("whereD").open && !($("panel").open && $("panel").dataset.kind === "where")) return;
+    state.whereFailed = false;
+    if (!state.teacherList) drawWhereList();
     loadTeacherList().then(function () {
       return allGroups();
     }).then(function (gs) {
@@ -973,8 +989,12 @@
         });
       });
       state.whereMine = mine.sort(function (a, b) { return a.localeCompare(b, "ru"); });
-      if (!$("whereInput").value) drawWhereList();
-    }, function () { drawWhereList(); });
+      // Запрос могли набрать, пока загружались преподаватели и предметы.
+      drawWhereList();
+    }, function () {
+      state.whereFailed = true;
+      drawWhereList();
+    });
     if (state.whereT && $("whereOut").dataset.minute !== now.date + " " + now.minutes) drawWhere();
   }
 
@@ -1923,7 +1943,7 @@
     drawPicker();
     var d = $("picker");
     if (d.showModal) d.showModal(); else d.setAttribute("open", "");
-    if (!state.teacherList) setTimeout(function () { loadTeacherList().then(function () { if (state.pickWho !== "teacher") drawPicker(); }, function () {}); }, 600);
+    if (state.pickWho === "teacher" && !state.teacherList) showTeacherList();
     // фокус на заголовок, а не на первую группу — иначе 11-П выглядит «уже выбранной»
     var h = $("pickerTitle"); h.tabIndex = -1; h.focus();
   }

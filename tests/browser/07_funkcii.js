@@ -253,6 +253,30 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
     } finally { release(); await p.ctx.close(); }
   });
 
+  await step('поиск во время загрузки списка преподавателей', async () => {
+    const p = await page(b);
+    let otherRequests = 0, release;
+    const wait = new Promise(resolve => { release = resolve; });
+    try {
+      await p.route('**/data/groups/*.json', async route => {
+        const path = route.request().url();
+        if (!/\/(index|11a)\.json$/.test(path)) otherRequests++;
+        if (path.endsWith('/31d.json')) await wait;
+        await route.continue();
+      });
+      await open(p);
+      await p.click('#groupBtn');
+      await p.waitForTimeout(800);
+      await p.click('#pickerClose');
+      ok(otherRequests === 0, 'закрытый поиск загружает расписания других групп');
+      await openWhere(p);
+      await p.fill('#whereInput', 'физ');
+      release();
+      await p.locator('#whereList button small').filter({ hasText: /физ/i }).first().waitFor({ timeout: 5000 });
+      ok(await p.inputValue('#whereInput') === 'физ', 'при загрузке списка пропал набранный запрос');
+    } finally { release(); await p.ctx.close(); }
+  });
+
   // счётчик: раз в день, автопроверки не считаются
   await (async () => {
     const ctx = await b.newContext({ viewport: { width: 393, height: 800 } }); const hits = [];
