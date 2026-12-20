@@ -1,7 +1,9 @@
 {
- "failures": 0,
- "failing": [],
- "since": null,
- "last_check": "2026-12-17T13:04+03:00",
- "issue_open": false
+ "failures": 87,
+ "failing": [
+  "scrape"
+ ],
+ "since": "2026-12-19T12:27+03:00",
+ "last_check": "2026-12-20T12:01+03:00",
+ "issue_open": true
 }
