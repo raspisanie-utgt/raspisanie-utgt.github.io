@@ -291,6 +291,36 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
     ok(h2 === 0, 'счётчик считает автопроверки'); await c2.close();
   })().catch((e) => P.push('счётчик: не удалось — ' + e.message));
 
+  await step('возврат в ту же минуту следующего дня', async () => {
+    const p = await page(b, { now: false });
+    let loads = 0;
+    try {
+      await p.clock.install({ time: new Date('2026-12-21T09:30:05+03:00') });
+      await open(p);
+      const tabToday = p.locator('.tabs .strip[data-day="0"]');
+      await tabToday.focus();
+      await p.clock.fastForward(60000);
+      await p.waitForSelector('#clock[data-time="09:31"]');
+      ok(await tabToday.evaluate(el => document.activeElement === el), 'обновление часов сбросило фокус с вкладки');
+      p.on('request', r => { if (r.url().split('?')[0].endsWith('/data/bells.json')) loads++; });
+      await p.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await p.clock.fastForward(12 * 60000);
+      await p.waitForTimeout(150);
+      ok(loads === 0, 'скрытая вкладка повторно загрузила расписание');
+      await p.clock.setSystemTime(new Date('2026-12-22T09:31:05+03:00'));
+      await p.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await p.waitForFunction(() => document.getElementById('title').textContent.includes('22 декабря'), null, { timeout: 5000 });
+      ok(loads === 1, 'при возврате на вкладку ожидалось одно обновление расписания');
+      P.push(...p.errs);
+    } finally { await p.ctx.close(); }
+  });
+
   // часы: после смены минуты новая цифра того же размера, что и остальные (на телефоне и компьютере, обе темы)
   for (const s of [{ w: 393, mob: true }, { w: 1366, mob: false }, { w: 1920, mob: false, dark: true }]) {
     await (async () => {

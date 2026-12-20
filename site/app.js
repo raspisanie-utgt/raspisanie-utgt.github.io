@@ -316,7 +316,11 @@
       if (show && !dot) {
         dot = document.createElement("span"); dot.className = "tab-dot"; dot.setAttribute("aria-hidden", "true"); btn.appendChild(dot);
         btn.setAttribute("aria-label", "Завтра — есть замены");
-      } else if (!show && dot) { dot.remove(); btn.removeAttribute("aria-label"); }
+      } else if (!show && dot) {
+        dot.remove();
+        if (btn.classList.contains("strip")) btn.setAttribute("aria-label", A.humanDate(date));
+        else btn.removeAttribute("aria-label");
+      }
     }).catch(function () {});
   }
 
@@ -447,6 +451,22 @@
     el.classList.add(state.animNext === "next" || state.animNext === "prev" ? "slide-" + state.animNext : "anim");
   }
 
+  // При смене минуты карточка с клавиатурным фокусом остаётся доступной.
+  // Не переносим фокус на другую пару, если исходная исчезла из расписания.
+  function replaceRows(list, html) {
+    var active = document.activeElement;
+    var key = !state.animNext && list.contains(active) && (active.dataset.key || active.dataset.date);
+    list.innerHTML = html;
+    if (!key) return;
+    var rows = list.querySelectorAll("[tabindex][data-key], [tabindex][data-date]");
+    for (var i = 0; i < rows.length; i++) {
+      if ((rows[i].dataset.key || rows[i].dataset.date) === key) {
+        rows[i].focus({ preventScroll: true });
+        return;
+      }
+    }
+  }
+
   // Неделя (пн–сб), в которой сегодняшний день; в воскресенье — следующая
   function renderWeek(now) {
     var base = params.get("date") || now.date, wd = A.isoWeekday(base), g = state.group;
@@ -463,7 +483,7 @@
       typeInto($("groupName"), g);
       setTitle("Неделя: " + C.dayMonth(dates[0]) + " — " + C.dayMonth(dates[5]));
       $("week").textContent = days[0].week + "-я неделя";
-      $("weekView").innerHTML = days.map(function (ag, i) {
+      replaceRows($("weekView"), days.map(function (ag, i) {
         var d = dates[i];
         var body = ag.items.length ? ag.items.map(function (it) {
           var who = shortTeacher(it.teacher);
@@ -473,7 +493,7 @@
             detHTML(it, [nice(it.subject) !== it.subject ? it.subject : "", who, it.was ? "Было по расписанию: " + nice(it.was) : ""].concat(roomPlaces(it.room))) + "</li>";
         }).join("") : '<li class="none">' + (ag.off ? esc(ag.off.reason) : "Занятий нет") + "</li>";
         return weekDayHTML(d, i, now, d === now.date ? ' <span class="tag state">сегодня</span>' : "", body, ag.items.length, orders[i]);
-      }).join("") + '<p class="hint">' + (state.indexFailed ? "Список замен временно недоступен — расписание может быть неполным." : "Замены показаны только на дни, на которые их уже опубликовали.") + "</p>";
+      }).join("") + '<p class="hint">' + (state.indexFailed ? "Список замен временно недоступен — расписание может быть неполным." : "Замены показаны только на дни, на которые их уже опубликовали.") + "</p>");
       animIn($("weekView"));
     }).catch(function () { renderFailure(token); });
   }
@@ -1127,7 +1147,7 @@
     $("infoBtn").classList.toggle("upd", !!upd);
     drawBase(ag, z, date, schedule);
 
-    $("list").innerHTML = cardsHTML(ag, date, now, upd);
+    replaceRows($("list"), cardsHTML(ag, date, now, upd));
     $("list").removeAttribute("aria-busy");
     drawDayHead(ag, date, now);
     drawNextUp(ag, date, now);
@@ -1231,7 +1251,7 @@
             var n = NEXT[shown++];
             $("nextT" + n).textContent = dayLabel(day.date, now);
             $("nextM" + n).textContent = pairsMeta(ag, day.date, now);
-            $("nextList" + n).innerHTML = warning + cardsHTML(ag, day.date, now, zamenaUpdate(z, g));
+            replaceRows($("nextList" + n), warning + cardsHTML(ag, day.date, now, zamenaUpdate(z, g)));
             $("nextDay" + n).hidden = false;
           });
           if (days.length && offset <= 35 && shown < limit) return fill();
@@ -1250,7 +1270,6 @@
   }
   function drawStrip(now) {
     var nav = document.querySelector(".tabs");
-    nav.querySelectorAll(".strip").forEach(function (b) { b.remove(); });
     var base = params.get("date") || now.date, wd = A.isoWeekday(base), mon = A.addDays(base, wd === 7 ? 1 : 1 - wd), html = "", ahead = 0;
     for (var i = 0; i < 14; i++) {
       var d = A.addDays(mon, i);
@@ -1263,6 +1282,10 @@
       html += '<button type="button" role="tab" class="strip' + cls + (dead ? " off" : "") + (d === now.date ? " today" : "") +
         '" data-day="' + off + '" aria-label="' + esc(A.humanDate(d)) + '"><b>' + WD_SHORT[A.isoWeekday(d) - 1] + "</b>" + Number(d.slice(8)) + "</button>";
     }
+    // Не сбрасывать фокус и прокрутку полосы при обновлении часов.
+    if (drawStrip.previous === html) return;
+    drawStrip.previous = html;
+    nav.querySelectorAll(".strip").forEach(function (b) { b.remove(); });
     nav.insertAdjacentHTML("beforeend", html + '<button type="button" role="tab" class="strip wk" data-day="week"><b>Неделя</b></button>');
   }
   // выбранный день — в начало видимой части полосы (на телефоне она листается вбок); только когда выбор сменился,
@@ -1777,7 +1800,7 @@
       $("week").textContent = days[0].week + "-я неделя";
       var counts = days.map(function (d) { return pairCount(d.items); });
       var total = counts.reduce(function (n, count) { return n + count; }, 0);
-      $("weekView").innerHTML = '<p class="total">' + pairLabel(total) + " за неделю</p>" +
+      replaceRows($("weekView"), '<p class="total">' + pairLabel(total) + " за неделю</p>" +
         days.map(function (d, i) {
           var date = dates[i];
           var body = d.items.length ? d.items.map(function (it) {
@@ -1792,7 +1815,7 @@
           return weekDayHTML(date, i, now, (date === now.date ? ' <span class="tag state">сегодня</span>' : "") +
             (counts[i] ? ' <span class="cnt">' + pairLabel(counts[i]) + "</span>" : ""),
             body, d.items.length, d.z);
-        }).join("") + '<p class="hint">Замены учтены на дни, на которые их уже опубликовали.</p>';
+        }).join("") + '<p class="hint">Замены учтены на дни, на которые их уже опубликовали.</p>');
       animIn($("weekView"));
     }).catch(function () { renderFailure(token); });
   }
@@ -1855,9 +1878,16 @@
   // при возврате на вкладку (телефон «замораживает» страницу в фоне) — сразу.
   function startLive() {
     var start = A.moscowNow(), shown = start.time, day = start.date, loaded = Date.now();
+    var refreshing = false;
     function refresh() {
+      if (document.hidden || refreshing || state.reloading) return;
+      refreshing = true;
       loaded = Date.now();
-      load().then(function () { if (state.group || state.teacher) render(); }).catch(function () {});
+      // Даже при обрыве связи не оставляем вчерашние отмены до следующей минуты.
+      load().catch(function () { state.savedHit = true; }).then(function () {
+        refreshing = false;
+        if (state.group || state.teacher) render();
+      });
     }
     // медленный интернет: сначала быстро показали сохранённое — через несколько секунд тихо подтягиваем свежее
     // (сеть за это время успевает догрузить, плашка сменится на «Обновлено в …»)
@@ -1902,10 +1932,14 @@
     window.addEventListener("online", probe);
     window.addEventListener("offline", function () { setNet("off"); probe(); });
     function tick() {
+      if (document.hidden) return;
       var now = A.moscowNow();
-      if (now.time === shown) return;
+      if (now.time === shown && now.date === day) return;
       shown = now.time;
-      if (now.date !== day && !params.get("date")) { day = now.date; state.offset = 0; }
+      if (now.date !== day) {
+        day = now.date;
+        if (!params.get("date")) state.offset = 0;
+      }
       // свежие данные — раз в 10 минут; если показано сохранённое, а интернет есть — пробуем каждую минуту
       if (Date.now() - loaded > (state.savedHit && navigator.onLine ? 50000 : 10 * 60000)) refresh();
       else if (state.group || state.teacher) render();
@@ -1914,7 +1948,7 @@
     function wake(event) {
       if (document.hidden) return;
       tick();
-      if (event.type === "visibilitychange" || event.persisted) refreshSelectedOrder();
+      if (!refreshing && !state.reloading && (event.type === "visibilitychange" || event.persisted)) refreshSelectedOrder();
     }
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("pageshow", wake);
