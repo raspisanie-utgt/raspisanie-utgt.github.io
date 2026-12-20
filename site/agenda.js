@@ -115,6 +115,8 @@
       throw Error("Исходная пара изменилась или недоступна для правки");
     var before=hits[0], items=agenda.items.slice(), cancelled=agenda.cancelled.slice(), i=items.indexOf(before);
     var after=Object.assign({},before,{manual:patch.id,changed:true});
+    delete after.changedParts;
+    if (patch.action==="room" || patch.action==="subject") delete after.missingRoomParts;
     if (patch.action==="cancel") {
       items.splice(i,1);
       cancelled.push(Object.assign({},before,{manual:patch.id,changed:true}));
@@ -221,21 +223,29 @@
           var k = part(old.subject, c.subject), sp = old.subject.split(" / "), tp = String(old.teacher || "").split(" / "),
             rp = String(old.room || "").split(ROOM_SPLIT);
           var same1 = sp[k] === c.subject;
+          // Один общий кабинет до замены относится и ко второй подгруппе.
+          if (rp.length === 1) rp = sp.map(function () { return rp[0]; });
+          var previousRoom = rp[k], missing = (old.missingRoomParts || []).slice();
+          var changedParts = old.changedParts ? old.changedParts.slice() : sp.map(function () { return old.changed; });
           sp[k] = c.subject;
           if (!same1) tp[k] = "";
-          if (c.room) rp[k] = c.room;
+          missing[k] = !String(c.room || "").trim();
+          rp[k] = missing[k] ? "?" : c.room;
+          changedParts[k] = changedParts[k] || !same1 || rp[k] !== previousRoom;
           byLesson[n] = Object.assign({}, old, { subject: sp.join(" / "), teacher: tp.join(" / "), room: rp.join(" / "),
-            block: "z" + i, changed: !(same1 && (!c.room || c.room === String(old.room).split(ROOM_SPLIT)[k])), uncertain: c.uncertain });
+            missingRoomParts: missing, block: "z" + i, changedParts: changedParts, changed: changedParts.some(Boolean),
+            uncertain: old.uncertain || c.uncertain });
         } else {
           var same = old && old.subject === c.subject;
+          var specifiedRoom = String(c.room || "").trim();
           byLesson[n] = {
             subject: c.subject,
             teacher: same && !c.event ? old.teacher : "",
-            room: c.room || (same && !c.event ? old.room : ""),
+            room: specifiedRoom,
             event: c.event || null,
             block: "z" + i,
-            changed: !(same && (!c.room || c.room === old.room)),
-            roomUnspecified: !String(c.room || "").trim(),
+            changed: !(same && specifiedRoom === (old.room || "")),
+            roomUnspecified: !specifiedRoom,
             was: old && !same ? old.subject : null,
             uncertain: c.uncertain
           };
@@ -259,6 +269,8 @@
         room: l.room, block: l.block, changed: l.changed, was: l.was || null, uncertain: !!l.uncertain,
         maybeCancel: !!l.maybeCancel, event: l.event || null });
       if (l.roomUnspecified) items[items.length - 1].roomUnspecified = true;
+      if (l.changedParts) items[items.length - 1].changedParts = l.changedParts;
+      if (l.missingRoomParts && l.missingRoomParts.some(Boolean)) items[items.length - 1].missingRoomParts = l.missingRoomParts;
     });
     items.forEach(function (it) {
       if (it.event) { it.start = toMin(it.event.start); it.end = toMin(it.event.end); }
@@ -357,6 +369,17 @@
         return arr.length === subj.length ? keep.map(function (i) { return arr[i]; }).join(" / ") : arr.join(" / ");
       };
       var copy = Object.assign({}, it, { subject: pick(subj), teacher: pick(teach), room: pick(rooms) });
+      if (it.changedParts) {
+        copy.changedParts = keep.map(function (i) { return it.changedParts[i]; });
+        copy.changed = copy.changedParts.some(Boolean);
+      }
+      if (it.missingRoomParts) {
+        copy.missingRoomParts = keep.map(function (i) { return !!it.missingRoomParts[i]; });
+        if (copy.missingRoomParts.every(Boolean)) {
+          copy.roomUnspecified = true;
+          copy.room = "";
+        }
+      }
       var langs = keep.map(function (i) { return langOf(subj[i]); });
       copy.langOnly = !lang && subj.length === 1 && langs[0] ? langs[0] : null;
       copy.lang = langs.filter(Boolean)[0] || null;
@@ -401,6 +424,10 @@
 
   // Коротко, одной строкой (ответ бота «какие пары»): «Химия, Физика (возможно, отменена).» и пометки
   function roomNotice(it) {
+    if (!it.roomUnspecified && it.missingRoomParts && it.missingRoomParts.some(Boolean)) {
+      var subjects = String(it.subject).split(" / ").filter(function (_, i) { return it.missingRoomParts[i]; });
+      return subjects.join(" / ") + ": кабинет не указан — возможен дистант. Уточните у преподавателя.";
+    }
     if (!it.roomUnspecified) return "";
     if (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject)) return "Место мероприятия не указано — уточните у организатора.";
     return "В распоряжении кабинет не указан — возможен дистант. Уточните у преподавателя.";
@@ -421,7 +448,7 @@
         (it.event.dress === "yes" ? "парадная форма обязательна" : "парадная форма не требуется") + (it.room ? ", " + it.room : "") + ")" : it.subject;
       if (it.startOnly) s += " (" + timeNotice(it).replace(/\.$/, "") + ")";
       s += (it.maybeCancel ? " (возможно, отменена)" : "") +
-        (roomNotice(it) ? " (" + (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject) ? roomNotice(it) : "кабинет не указан — возможен дистант, уточните у преподавателя") + ")" : "");
+        (roomNotice(it) ? " (" + (it.missingRoomParts || it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject) ? roomNotice(it) : "кабинет не указан — возможен дистант, уточните у преподавателя") + ")" : "");
       if (parts.indexOf(s) < 0) parts.push(s);
     });
     var unverified = !!(z && (z.load_failed || z.ocr_uncertain || !z.ocr_ok));

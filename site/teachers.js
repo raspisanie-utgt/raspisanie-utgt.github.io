@@ -74,10 +74,13 @@
         i = 0; guessed = true;
       }
       if (i < 0) return;
-      items.push({ group: s.group, subject: subj[i] || subj[0], room: rooms[i] || rooms[0] || "",
+      var missing = it.roomUnspecified || (it.missingRoomParts && it.missingRoomParts[i]);
+      items.push({ group: s.group, subject: subj[i] || subj[0], room: missing ? "" : rooms[i] || rooms[0] || "",
+        roomUnspecified: !!missing,
         lessons: it.lessons, start: it.start, end: it.end, startText: it.startText, endText: it.endText,
         startOnly: it.startOnly, usualStart: it.usualStart, overlapTime: it.overlapTime,
-        changed: !!it.changed, guessed: guessed, uncertain: !!it.uncertain, maybeCancel: !!it.maybeCancel });
+        changed: it.changedParts ? !!it.changedParts[i] : !!it.changed,
+        guessed: guessed, uncertain: !!it.uncertain, maybeCancel: !!it.maybeCancel });
     });
     // что было у него по расписанию, но после замен пропало
     var removed = [];
@@ -109,7 +112,9 @@
       if (same) {
         same.groups.push(l.group);
         if (l.room && same.rooms.indexOf(l.room) < 0) same.rooms.push(l.room);
+        if (l.roomUnspecified) (same.missingRoomGroups || (same.missingRoomGroups = [])).push(l.group);
         same.changed = same.changed || l.changed;
+        same.uncertain = same.uncertain || l.uncertain;
         same.guessed = same.guessed || l.guessed;
         same.maybeCancel = same.maybeCancel || l.maybeCancel;
         return;
@@ -118,6 +123,7 @@
         start: l.start, end: l.end, startText: l.startText, endText: l.endText,
         startOnly: l.startOnly, usualStart: l.usualStart, overlapTime: l.overlapTime,
         changed: l.changed, guessed: l.guessed, uncertain: l.uncertain, maybeCancel: l.maybeCancel });
+      if (l.roomUnspecified) items[items.length - 1].missingRoomGroups = [l.group];
     });
     removed.sort(function (a, b) { return a.start - b.start; });
     return { items: items, removed: removed };

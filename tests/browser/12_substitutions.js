@@ -7,6 +7,19 @@ const targetOffset = previous.getUTCDay() === 0 ? 2 : 1;
 if (targetOffset === 2) previous.setUTCDate(previous.getUTCDate() - 1);
 const previousDate = previous.toISOString().slice(0, 10);
 
+async function checkWeekWarning(page, day, expected) {
+  await page.locator('.tabs button[data-day="week"]:visible').first().click();
+  const section = page.locator('#weekView .wday[data-date="' + day + '"]');
+  await section.locator('ul').waitFor({ timeout: 5000 });
+  const warning = section.locator('.warn');
+  if (!expected) return assert.equal(await warning.count(), 0);
+  assert.equal(await warning.count(), 1, 'Нужна пометка у конкретного дня недели');
+  assert.match(await warning.innerText(), expected);
+  assert.ok(await section.evaluate(el => el.querySelector('.warn').getBoundingClientRect().bottom <=
+    el.querySelector('ul').getBoundingClientRect().top));
+  assert.equal(await page.locator('#weekView .wday .warn').count(), 1);
+}
+
 // Проверяем именно текст на PNG. Данные и системное меню подменены только в этой вкладке.
 async function checkSharedStatus(browser) {
   const page = await browser.newPage({ serviceWorkers: 'block' });
@@ -61,6 +74,14 @@ async function checkSharedStatus(browser) {
       });
       assert.equal(labels.at(-1), expected + ' · raspisanie-utgt.github.io');
       if (data === base) assert.ok(labels.join(' ').includes(changed.subject));
+      if (data === base && !saved) await checkWeekWarning(page, day, null);
+      if (data?.retained_previous) {
+        await checkWeekWarning(page, day, /предыдущей версии/i);
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await page.goto(URL + '?group=' + encodeURIComponent('11-А') + '&date=2026-12-16');
+        await page.locator('#nextList .lesson').first().waitFor({ timeout: 5000 });
+        assert.match(await page.locator('#nextList > :first-child').innerText(), /предыдущей версии/i);
+      }
       if (data?.retained_previous || data?.manual_outdated || data?.ocr_uncertain) {
         await page.goto(URL + '?teacher=' + encodeURIComponent('Трудова С.В.') + '&date=' + day);
         const banner = page.locator('#banner');
@@ -70,6 +91,7 @@ async function checkSharedStatus(browser) {
         assert.match(await banner.innerText(), expectedText);
         assert.ok(await banner.evaluate(el => el.getBoundingClientRect().bottom <=
           document.querySelector('#list').getBoundingClientRect().top));
+        if (data.retained_previous) await checkWeekWarning(page, day, /предыдущей версии/i);
       }
     }
   } finally { await page.close(); }
