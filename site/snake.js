@@ -259,6 +259,7 @@
     build();
     document.body.appendChild(el);
     document.documentElement.classList.add("snake-on");
+    document.dispatchEvent(new CustomEvent("wintercover", {detail:true}));
     if (el.showModal) el.showModal();
     else el.setAttribute("open", "");
     document.addEventListener("keydown", onKey, true);
@@ -289,6 +290,7 @@
     cv.width = cv.height = sheet.width = sheet.height = 1;
     el = cv = ctx = sheet = info = hint = pause = action = message = victory = touch = null;
     document.documentElement.classList.remove("snake-on");
+    document.dispatchEvent(new CustomEvent("wintercover", {detail:false}));
     if (previous && previous.isConnected) previous.focus({preventScroll:true});
     previous = null;
     document.dispatchEvent(new Event("snakeclose"));

@@ -58,6 +58,16 @@ def minify_assets(out):
         f.write_text(rcssmin.cssmin(f.read_text(encoding="utf-8")), encoding="utf-8")
 
 
+def bundle_winter(out):
+    """Загружаем все части оформления одним запросом после показа расписания."""
+    parts = ("appearance-rules", "snow", "appearance-renderer", "whiteout", "winter", "appearance")
+    scripts = [out / (name + ".js") for name in parts]
+    (out / "winter-effects.js").write_text(
+        "\n;\n".join(f.read_text(encoding="utf-8") for f in scripts), encoding="utf-8")
+    for f in scripts:
+        f.unlink()  # только копии в _site, модули в site/ остаются для тестов
+
+
 def bundle_snake(out):
     """Один файл по запросу. Страница расписания не загружает стили и рисунки игры."""
     game, css, html = (out / ("snake." + ext) for ext in ("js", "css", "html"))
@@ -266,6 +276,7 @@ def build(out=ROOT / "_site", scrape_ok=True):
     inline_preload(out)
     minify_assets(out)
     bundle_snake(out)
+    bundle_winter(out)
     # змейка грузится из app.js по требованию — версия её файла вписывается туда же (до хэша самого app.js)
     snake = hashlib.sha1((out / "snake.js").read_bytes()).hexdigest()[:8]
     app = out / "app.js"

@@ -52,6 +52,8 @@
   <link rel="stylesheet" href="groups.css">
   <link rel="stylesheet" href="desktop.css" media="(min-width: 1024px)">
   <link rel="stylesheet" href="room-survey.css">
+  <link rel="stylesheet" href="winter.css">
+  <template id="winterScript"><script src="winter-effects.js"></script></template>
 </head>
 <body>
   <main class="wrap">
@@ -63,6 +65,9 @@
           <button type="button" id="groupBtn" class="group-chip" aria-haspopup="dialog">
           <span id="groupName">Группа</span><span class="chev" aria-hidden="true">▾</span>
         </button><button type="button" id="myGroupStar" class="group-chip my-group-star" aria-label="Сделать моей группой" aria-pressed="false" hidden>☆</button><button type="button" id="themeBtn" class="theme-btn" aria-label="Тема оформления"><span class="ico" aria-hidden="true"></span><span class="lbl"></span></button>
+          <button type="button" id="appearanceBtn" class="theme-btn appearance-button" aria-label="Оформление" title="Оформление" aria-haspopup="dialog" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/><path transform="rotate(60 12 12)" d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/><path transform="rotate(120 12 12)" d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/></g></svg>
+          </button>
           <button type="button" id="myGroupBack" class="group-chip my-group-back" aria-label="Моя группа" hidden></button>
         </div>
         <p class="eyebrow">УТЖТ <span id="week"></span></p>
@@ -252,5 +257,99 @@
     </form>
   </dialog>
 
+  <dialog id="appearanceDialog" class="appearance-dialog" aria-labelledby="appearanceTitle">
+    <form method="dialog" id="appearanceForm">
+      <div class="appearance-head">
+        <h2 id="appearanceTitle">Оформление</h2>
+        <button type="submit" class="appearance-close" aria-label="Закрыть">✕</button>
+      </div>
+      <label>Режим <select name="mode">
+        <option value="winter">Новогоднее</option>
+        <option value="weather">По погоде</option><option value="season">По времени года</option>
+        <option value="manual">Вручную</option><option value="off">Без эффектов</option>
+      </select></label>
+      <label id="appearanceManual">Эффект <select name="manual">
+        <option value="snow">Снег</option><option value="rain">Дождь</option>
+        <option value="leaves">Осенние листья</option><option value="petals">Цветы и лепестки</option>
+        <option value="lights">Огоньки и звёзды</option><option value="none">Нет</option>
+      </select></label>
+      <label for="appearanceRange">Интенсивность</label>
+      <output id="appearanceIntensity" for="appearanceRange"></output>
+      <input type="range" id="appearanceRange" name="intensity" min="0" max="100" aria-describedby="snowHint">
+      <p id="snowHint" hidden></p>
+      <label class="appearance-check"><input type="checkbox" name="holidays"> Праздничные украшения и гирлянда</label>
+      <label class="appearance-check"><input type="checkbox" name="accumulation"> Снег на карточках и кнопках</label>
+      <label class="appearance-check"><input type="checkbox" name="physics"> Стряхивать снег при нажатии</label>
+      <p id="appearanceHoliday" hidden></p>
+      <button type="button" id="forceRefreshAppearance" class="force-refresh">↻ Принудительно обновить сайт</button>
+      <p id="appearanceWeather" hidden>Погода в Ухте по данным <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Без связи используются эффекты по времени года.</p>
+    </form>
+  </dialog>
+  <dialog id="whiteout" aria-label="Метель на расписании" aria-describedby="stormHint">
+  <canvas aria-hidden="true"></canvas>
+  <canvas aria-hidden="true"></canvas>
+  <button type="button" class="storm-close" aria-label="Закрыть метель">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M3 3l12 12M15 3L3 15"/></svg>
+  </button>
+  <div class="storm-actions">
+    <button type="button" id="clearSnow" autofocus>
+      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
+        <path d="m13 10 7-7m-12 9 4.5-3 3.5 3.5-2.3 5.2M8 12c-1.6 3.8-3 4.8-6 5.5 3.2 3.3 9.2 4.5 15 3L13.7 17.7 8 12Zm.8 8 1.6-2.6M18 7l-2-2 2-2a2 2 0 0 1 3 3l-2 2Z"/>
+      </svg>Расчистить
+    </button>
+    <p id="stormHint">Смахни снег пальцем</p>
+  </div>
+</dialog>
+  <script>
+// Inline, after the timetable markup. Let the student see a group picker or
+// their lessons before fetching decorative scripts, even on a slow network.
+(() => {
+  const byId = id => document.getElementById(id);
+  const source = byId('winterScript').content.querySelector('script').getAttribute('src');
+  const list = byId('list'), picker = byId('picker'), week = byId('weekView');
+  const button = byId('appearanceBtn');
+  function load() {
+    if (document.documentElement.classList.contains('snake-on')) {
+      document.addEventListener('snakeclose', load, {once:true});
+      return;
+    }
+    button.disabled = true;
+    const script = document.createElement('script');
+    script.src = source;
+    script.onload = () => {
+      button.disabled = false;
+      button.title = 'Оформление';
+      button.setAttribute('aria-label', button.title);
+    };
+    script.onerror = () => {
+      script.remove();
+      button.disabled = false;
+      button.title = 'Повторить загрузку оформления';
+      button.setAttribute('aria-label', button.title);
+      button.addEventListener('click', load, {once:true});
+    };
+    document.head.appendChild(script);
+  }
+  const observer = new MutationObserver(check);
+  // Start the fallback timer after deferred scripts have downloaded. A cold
+  // connection can take several seconds just to reach app.js.
+  let timeout;
+  const fallback = () => { timeout = setTimeout(start, 4500); };
+  document.addEventListener('DOMContentLoaded', fallback, {once:true});
+  function start() {
+    document.removeEventListener('DOMContentLoaded', fallback);
+    clearTimeout(timeout);
+    observer.disconnect();
+    requestAnimationFrame(() => requestAnimationFrame(load));
+  }
+  function check() {
+    if (!list.hasAttribute('aria-busy') || picker.open || week.childElementCount) start();
+  }
+  observer.observe(list, { attributeFilter: ['aria-busy'] });
+  observer.observe(picker, { attributeFilter: ['open'] });
+  observer.observe(week, { childList: true });
+  check();
+})();
+  </script>
 </body>
 </html>
