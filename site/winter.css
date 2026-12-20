@@ -46,6 +46,48 @@
   .top .eyebrow { grid-column:1 / -1; }
   .top .clock { grid-row:1; }
 }
+
+/* One static sky above the timetable. The whole effect scrolls away with the heading. */
+@media (forced-colors:none) {
+  .polar-night .top, .polar-night .desk-bar, .polar-night .desk-bar-in { position:relative; }
+  .polar-night:not(.desk) body::before, .polar-night.desk .desk-bar::before {
+    content:""; position:absolute; inset:0 0 auto; height:158px; pointer-events:none;
+    --sky:#d7e6ff; --base:var(--bg); --star:#fff; --sky-alpha:.68;
+    opacity:var(--sky-alpha);
+    background:
+      linear-gradient(transparent, var(--base) 98%),
+      radial-gradient(1.7px at 5% 7%,var(--star),transparent),
+      radial-gradient(1.1px at 22% 12%,var(--star),transparent),
+      radial-gradient(1.5px at 34% 4%,var(--star),transparent),
+      radial-gradient(1.8px at 43% 46%,var(--star),transparent),
+      radial-gradient(2.1px at 64% 11%,var(--star),transparent),
+      radial-gradient(1.4px at 89% 6%,var(--star),transparent),
+      radial-gradient(1.5px at 92% 52%,var(--star),transparent),
+      radial-gradient(1.2px at 70% 41%,var(--star),transparent),
+      radial-gradient(1.4px at 83% 45%,var(--star),transparent),
+      radial-gradient(ellipse 42% 100% at 98% 5%,#3563a234 12%,transparent 87%),
+      radial-gradient(ellipse 63% 65% at 42% -20%,transparent 38%,#0087b62b 56%,#07b2bf45 64%,#24e0b56e 79%,#5ae9cc73 82%,#2db6c33b 84%,transparent 95%),
+      radial-gradient(ellipse 45% 50% at 79% -35%,transparent 30%,#74ffe95c 63%,#82f6c56a 83%,#2398ff4b 89%,transparent 98%),
+      radial-gradient(ellipse 65% 90% at -2% -51%,transparent 33%,#654de668 64%,#9382fc56 86%,transparent 96%),
+      radial-gradient(ellipse 43% 55% at 96% 35%,#9669da50,transparent),
+      linear-gradient(170deg,var(--sky) 2%,var(--base) 90%);
+  }
+  .polar-night[data-theme="dark"]:not(.desk) body::before {
+    --sky:#092255; --sky-alpha:1;
+  }
+  @media (prefers-color-scheme:dark) {
+    .polar-night:not([data-theme="light"]):not(.desk) body::before {
+      --sky:#092255; --sky-alpha:1;
+    }
+  }
+  .polar-night:not(.desk) .clock .net-btn:not(.off) { color:var(--text); }
+  .polar-night:not(.desk) .eyebrow { color:var(--text); opacity:.82; }
+  .polar-night.desk .desk-bar { background:#173265; }
+  .polar-night.desk .desk-bar::before {
+    height:100%; --sky:#142563; --base:#173265; --sky-alpha:.78;
+  }
+}
+
 .appearance-dialog {
   box-sizing: border-box;
   width: min(400px, calc(100% - 28px));
