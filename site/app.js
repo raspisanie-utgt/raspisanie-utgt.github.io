@@ -117,6 +117,7 @@
 
   function load() {
     var saved = false;
+    refreshNews();
     function loadJSON(url) { return getJSON(url, function () { saved = true; }); }
     return Promise.all([
       loadJSON("data/groups/index.json"),
@@ -124,7 +125,6 @@
       loadJSON("data/zameny/index.json").catch(function () { return null; }),
       loadJSON("status.json").catch(function () { return {}; }),
       loadJSON("data/calendar.json").catch(function () { return {}; }),
-      loadJSON("data/news.json").catch(function () { return { items: [] }; }),
       loadJSON("data/teachers.json").catch(function () { return { by_short: {} }; }),
       loadJSON("data/info.json").catch(function () { return null; }),
       loadJSON("data/rooms.json").catch(function () { return {}; })
@@ -137,13 +137,13 @@
       state.savedHit = saved;
       state.groupsSig = sig;
       state.indexFailed = !r[2];
-      var directory = r[8] || {};
+      var directory = r[7] || {};
       directory.rooms = directory.rooms || {};
       (directory.other_rooms || []).forEach(function (number) {
         if (!directory.rooms[number]) directory.rooms[number] = "этаж уточняется";
       });
-      state.data = { groups: r[0].groups, validFrom: r[0].valid_from, validTo: r[0].valid_to, year: r[0].year, bells: r[1], index: r[2] || { days: [] }, status: r[3], calendar: r[4], news: r[5],
-        teachers: r[6], info: r[7], rooms: directory };
+      state.data = { groups: r[0].groups, validFrom: r[0].valid_from, validTo: r[0].valid_to, year: r[0].year, bells: r[1], index: r[2] || { days: [] }, status: r[3], calendar: r[4],
+        teachers: r[5], info: r[6], rooms: directory };
       state.zamena = {};
       state.orderReadAt = {};
       state.loadedAt = A.moscowNow().time;
@@ -947,8 +947,21 @@
 
   // На всякий случай и на самом сайте: без новостей про СВО, беспилотники, военную службу
   var NEWS_BLOCK = /(^|[^а-яё])СВО([^а-яё]|$)|специальн[а-яё]*\s+военн[а-яё]*\s+операц|беспилот|БПЛА|(^|[^а-яё])БАС([^а-яё]|$)|дрон|военн[а-яё]*\s+служб[а-яё]*\s+по\s+контракт|мобилизац|Минобороны|министерств[а-яё]*\s+обороны/i;
-  function drawNews() {
-    var items = (state.data.news.items || []).filter(function (n) { return !NEWS_BLOCK.test(n.title); }).slice(0, 5);
+  // Лента не задерживает расписание. Сохранённые новости не делают пары устаревшими.
+  var newsRequest = 0;
+  function refreshNews() {
+    var request = ++newsRequest;
+    var saved = false;
+    getJSON("data/news.json", function () { saved = true; }).then(function (feed) {
+      if (request !== newsRequest || (saved && !$("news").hidden)) return;
+      if (feed && Array.isArray(feed.items)) drawNews(feed.items);
+    }).catch(function () { /* оставляем уже показанную ленту */ });
+  }
+  function drawNews(rows) {
+    var items = rows.filter(function (n) {
+      return n && typeof n.title === "string" && n.title.trim() && /^https?:\/\//i.test(n.url) && !NEWS_BLOCK.test(n.title);
+    }).slice(0, 5);
+    if (!items.length && rows.length) return;
     $("news").hidden = !items.length;
     $("newsList").innerHTML = items.map(function (n) {
       // пост ВК: сам текст (короткий — целиком, длинный — первая строка), ниже ссылка на пост
@@ -1723,7 +1736,7 @@
     var start = A.moscowNow(), shown = start.time, day = start.date, loaded = Date.now();
     function refresh() {
       loaded = Date.now();
-      load().then(function () { drawNews(); if (state.group || state.teacher) render(); }).catch(function () {});
+      load().then(function () { if (state.group || state.teacher) render(); }).catch(function () {});
     }
     // медленный интернет: сначала быстро показали сохранённое — через несколько секунд тихо подтягиваем свежее
     // (сеть за это время успевает догрузить, плашка сменится на «Обновлено в …»)
@@ -2191,7 +2204,6 @@
   function initialize(token) {
     return load().then(function () {
       if (outdated(token)) return;
-      drawNews();
       // преподаватель: ?teacher=… или запомненный выбор (если в ссылке нет группы)
       var wantedT = params.get("teacher") || (!params.get("group") && store(WHO_KEY) === "teacher" ? store(TEACHER_KEY) : null);
       if (wantedT) {
@@ -2248,7 +2260,6 @@
     var token = render.token;
     state.reloading = true;
     var pending = state.initialized ? load().then(function () {
-      drawNews();
       if (state.group || state.teacher) render(animate);
     }) : initialize(token);
     pending.then(function () { state.reloading = false; }, function () {

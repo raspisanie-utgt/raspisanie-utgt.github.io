@@ -48,9 +48,40 @@ async function check(browser, name, options, body) {
   }
 }
 
+// Не ставим порог на скорость сети. Сначала ждём пары, затем отдаём новости.
+async function checkSlowNews(browser) {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  let release;
+  const delay = new Promise(resolve => { release = resolve; });
+  const row = { title: 'Новость для проверки', url: 'https://utgt-pgups.ru/novosti.html' };
+  try {
+    await page.clock.install({ time: new Date(date + 'T09:30:00+03:00') });
+    let first = true;
+    await page.route('**/data/news.json', async route => {
+      if (!first) return route.fulfill({ status: 503 });
+      first = false;
+      await delay;
+      return route.fulfill({ json: { items: [row] } });
+    });
+    await page.goto(URL + query, { waitUntil: 'domcontentloaded' });
+    await page.locator(readyDay).first().waitFor({ timeout: 8000 });
+    release();
+    const news = page.locator('#newsList li').filter({ hasText: row.title });
+    await news.waitFor({ state: 'attached', timeout: 5000 });
+    const retry = page.waitForResponse(r => r.url().endsWith('/data/news.json') && r.status() === 503, { timeout: 5000 });
+    await page.clock.fastForward(11 * 60000);
+    await retry;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    if (!await news.count()) problems.push('HTTP 503 стёр предыдущую ленту новостей');
+  } catch (error) {
+    problems.push('Медленная лента новостей: ' + error.message.split('\n')[0]);
+  } finally { release(); await page.close(); }
+}
+
 (async () => {
   const browser = await launch();
   try {
+    await checkSlowNews(browser);
     // HTTP 503 списка замен не должен превращаться в утверждение «замен нет».
     await check(browser, 'index-503', { fail: p => p.endsWith('/data/zameny/index.json') }, async (page) => {
       const banner = page.locator('#banner');
