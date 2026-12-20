@@ -40,6 +40,11 @@ function serve(dir, network) {
     await p.goto(url + '?group=11-%D0%90'); await p.waitForSelector('#list .lesson, #list .empty');
     const sw = await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 20000 }).then(() => true, () => false);
     ok(sw, 'офлайн-кеш не включился с первого захода');
+    // На этом же домене есть тестовый сайт с отдельным кэшем.
+    await p.evaluate(async () => {
+      const cache = await caches.open('utgt-preview-0123456789');
+      await cache.put('/preview/control', new Response('preview'));
+    });
     await p.waitForTimeout(1500);
     // без интернета
     await ctx.setOffline(true);
@@ -77,7 +82,35 @@ function serve(dir, network) {
     for (let i = 0; i < 30 && !got; i++) { await p.waitForTimeout(1000); got = await p.evaluate(() => (document.getElementById('lessonHint') || {}).textContent || '').then((t) => t.startsWith('ПРОВЕРКА'), () => false); }
     ok(got, 'новая версия сайта не применилась сама за 30 с');
     errs.forEach((e) => P.push('JS: ' + e));
+    ok(await p.evaluate(async () => !!await caches.match('/preview/control')), 'обновление удалило автономную копию тестового сайта');
     await ctx.close();
+
+    // Пустой профиль, первый запуск по прямой ссылке до регистрации service worker.
+    const cold = await b.newContext();
+    try {
+      const game = await cold.newPage();
+      game.on('pageerror', e => P.push('змейка: ' + e.message));
+      const link = url + '?game=snake';
+      await game.goto(link);
+      await game.waitForSelector('.snake[data-mode="ready"] canvas');
+      await game.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 });
+      const saved = await game.evaluate(async () => {
+        const src = document.querySelector('#snakeScript').src;
+        for (let i = 0; i < 50; i++) {
+          if (await caches.match(src)) return true;
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        return false;
+      });
+      ok(saved, 'после первого запуска змейка не сохранилась для игры без сети');
+      await cold.setOffline(true);
+      await game.reload();
+      await game.waitForSelector('.snake[data-mode="ready"] canvas', { timeout: 5000 });
+      await game.click('.snake-close');
+      await game.waitForSelector('#picker[open]', { timeout: 5000 });
+    } catch (e) {
+      P.push('змейка после первого открытия без интернета: ' + e.message.split('\n')[0]);
+    } finally { await cold.close(); }
   } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 
   // подсказки установки приложения

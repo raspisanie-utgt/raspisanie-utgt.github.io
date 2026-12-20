@@ -1436,7 +1436,7 @@
   window.addEventListener("online", function () {
     reloadSchedule(false);
   });
-  window.addEventListener("offline", function () { if (state.data) render(); });
+  window.addEventListener("offline", redrawIfReady);
   if ("serviceWorker" in navigator) {
     // чуть позже загрузки: на слабом интернете сохранение для офлайна не отнимает скорость у первой страницы
     window.addEventListener("load", function () {
@@ -1999,9 +1999,18 @@
     if (window.Snake) { window.Snake.open(ready); return; }
     if ($("snakeScript")) return;
     var sc = document.createElement("script");
+    var early = navigator.serviceWorker && !navigator.serviceWorker.controller;
     sc.id = "snakeScript";
     sc.src = "snake.js?v=" + SNAKE_V;
-    sc.onload = function () { window.Snake.open(ready); };
+    // При первом заходе по ссылке игра успевает загрузиться до установки офлайн-кэша.
+    // После активации передаём уже загруженный файл из кэша браузера в кэш сайта.
+    function saveGame() { fetch(sc.src, { cache: "force-cache" }).catch(function () {}); }
+    sc.onload = function () {
+      window.Snake.open(ready);
+      if (!early) return;
+      if (navigator.serviceWorker.controller) saveGame();
+      else navigator.serviceWorker.addEventListener("controllerchange", saveGame, { once: true });
+    };
     sc.onerror = function () { sc.remove(); };
     document.head.appendChild(sc);
   }
@@ -2081,8 +2090,12 @@
     // переключились снизу длинной страницы — вернуть наверх, к заголовку с датой
     window.scrollTo(0, 0);
   });
-  // компьютер ↔ телефон (desktop.js): второй столбец и полоса дней появляются или убираются
-  window.addEventListener("utgt-desk", function () { if (state.group || state.teacher) render(); });
+  // Пока грузится расписание, первый показ ещё выбирает дату с учётом замен.
+  // Техническая перерисовка не должна отменять этот выбор, как нажатие на день.
+  function redrawIfReady() {
+    if (state.initialized && (state.group || state.teacher)) render();
+  }
+  window.addEventListener("utgt-desk", redrawIfReady);
 
   // Сайт открыт во встроенном браузере ВК / Телеграма / Инстаграма — плашка «Открыть в Хроме» (Андроид)
   // или подсказка «Открыть в Safari» (Айфон: перебросить в другой браузер оттуда нельзя). Закрыли — не показываем неделю.

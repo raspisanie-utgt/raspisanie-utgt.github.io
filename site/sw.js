@@ -5,13 +5,20 @@
 // (data/teachers.json, data/rooms.json, data/info.json) — обновилось хоть одно из них,
 // версия меняется, и офлайн получает свежие данные без ручной очистки кэша.
 var CACHE = "utgt-__BUILD__";
+var ROOT = new URL("./", location.href);
+
+// На том же домене живёт тестовый сайт со своим офлайном. Имена основных сборок
+// заканчиваются на 10 символов хэша из build_site.py.
+function oldVersions(keys) {
+  return keys.filter(function (k) { return k !== CACHE && /^utgt-[0-9a-f]{10}$/.test(k); });
+}
 
 // Сразу при установке сохраняем всё, что нужно для работы без интернета: страницу, стили и скрипты
 // (их адреса с ?v=… берём из самой страницы), общие данные, расписания всех групп и последние замены.
 var CORE = ["data/groups/index.json", "data/bells.json", "data/zameny/index.json", "status.json", "data/calendar.json",
   "data/news.json", "data/teachers.json", "data/info.json", "data/rooms.json", "manifest.webmanifest", "icons/icon-192.png"];
 
-function keyOf(u) { var x = new URL(u, location.href); return x.searchParams.has("v") ? x.href : x.origin + x.pathname; }
+function keyOf(u) { var x = new URL(u, ROOT); return x.searchParams.has("v") ? x.href : x.origin + x.pathname; }
 
 function precache(c) {
   // must — без этого файла сайт без интернета не откроется: не скачался — установка новой версии не засчитывается,
@@ -59,7 +66,7 @@ self.addEventListener("install", function (e) {
 
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(oldVersions(keys).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
