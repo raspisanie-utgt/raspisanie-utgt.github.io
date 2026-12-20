@@ -1,21 +1,47 @@
-.appearance-button { flex: 0 0 auto; }
-/* Две кнопки оформления остаются рядом и на узких телефонах. */
-@media (max-width: 375px) {
-  .top .chips { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding-bottom:6px; }
-  .top .chips > button { margin:0; max-width:100%; overflow-wrap:anywhere; }
-  .top .chips #groupBtn { min-width:0; padding-inline:7px; gap:4px; font-size:16px; }
-  .top .chips .theme-btn { justify-content:center; padding:0 8px; }
-  .top .chips .theme-btn:not(.show) { width:36px; gap:0; }
+/* Единая высота и ось кнопок, включая время и индикатор сети на телефоне. */
+.top { --control-size:44px; }
+.top .chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.top .chips > button {
+  margin:0; min-height:var(--control-size); max-width:100%; overflow-wrap:anywhere;
+}
+.top .chips .my-group-star, .top .chips .theme-btn {
+  flex:none; width:var(--control-size); min-width:var(--control-size);
+  justify-content:center; padding:0; gap:0;
+}
+.top .chips .theme-btn svg { width:18px; height:18px; }
+/* Подсказка при переключении темы не раздвигает ряд. */
+.top #themeBtn { position:relative; }
+.top #themeBtn .lbl {
+  position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%);
+  pointer-events:none; z-index:5; border-radius:8px; background:var(--card); color:var(--text);
+  transition:none;
+}
+.top #themeBtn.show .lbl { max-width:none; padding:4px 8px; border:1px solid var(--line); }
+@media (max-width:1023px) {
+  .top { position:relative; }
+  .top .chips { padding-bottom:6px; }
+  .top .clock-row { min-height:var(--control-size); }
+  .top .clock span { line-height:1.15; }
+  .top #themeBtn { position:static; transform:none; }
+  .top #themeBtn .lbl { top:calc(var(--control-size) + 6px); left:auto; right:0; transform:none; }
+  .top #themeBtn.show .lbl { padding:1px 6px; font-size:12px; line-height:1.2; }
+}
+@media (max-width:389px) {
+  .top { --control-size:40px; }
+  .top .chips { gap:4px; }
+  .top .chips #groupBtn { min-width:0; padding:4px 7px; gap:4px; font-size:16px; }
   .top .chips .my-group-back { flex-basis:100%; }
 }
-@media (max-width: 342px) {
-  .top { column-gap:5px; }
+@media (max-width:355px) {
+  .top { --control-size:36px; column-gap:5px; }
   .top .clock-row { gap:3px; }
   .top .clock span { font-size:23px; }
   .top .chips { gap:3px; }
 }
-@media (max-width: 314px) {
-  .top .chips { max-width:144px; }
+@media (max-width:314px) {
+  .top .chips { max-width:144px; display:grid; grid-template-columns:minmax(0, 1fr) var(--control-size); justify-items:center; }
+  .top .chips .my-group-back { grid-column:1 / -1; }
+  .top #themeBtn.show .lbl { max-width:76px; white-space:normal; }
   .top .clock span { font-size:21px; }
   .top .eyebrow { grid-column:1 / -1; }
   .top .clock { grid-row:1; }
