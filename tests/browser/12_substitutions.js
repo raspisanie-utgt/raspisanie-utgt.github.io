@@ -28,16 +28,23 @@ async function checkSharedStatus(browser) {
       [{ ...base, all_changes: {} }, 'Для группы замен нет'],
       [{ ...base, all_changes: {}, po_raspisaniyu: true }, 'Без замен'],
       [{ ...base, all_changes: {}, ocr_ok: false }, 'Замены не подтверждены'],
+      [{ ...base, ocr_ok: false, retained_previous: true, manual_outdated: true }, 'Замены не подтверждены'],
+      [{ ...base, manual_outdated: true }, 'Замены не подтверждены'],
+      [{ ...base, all_changes: {}, ocr_uncertain: true }, 'Замены не подтверждены'],
       [{ ...base, ocr_uncertain: true }, 'Замены не подтверждены'],
       [base, 'Сохранённая копия · проверьте замены', true],
     ]) {
       order = data; saved = fromCache;
       await page.goto(URL + '?group=' + encodeURIComponent('11-А') + '&date=' + day);
       await page.locator('#list .lesson').first().waitFor({ timeout: 5000 });
-      if (data?.ocr_ok === false) {
+      if (data && expected === 'Замены не подтверждены') {
         const banner = page.locator('#banner');
         await banner.waitFor({ timeout: 5000 });
-        assert.match(await banner.innerText(), /таблицу распознать не удалось/i);
+        const warning = await banner.innerText();
+        if (data.retained_previous) assert.match(warning, /предыдущей версии/i);
+        else if (data.manual_outdated) assert.match(warning, /повторная сверка/i);
+        else if (!data.ocr_ok) assert.match(warning, /таблицу распознать не удалось/i);
+        else assert.doesNotMatch(warning, /в них нет|уже с их учётом/i);
         assert.ok(await banner.evaluate(el => el.getBoundingClientRect().bottom <=
           document.querySelector('#list').getBoundingClientRect().top));
       }
@@ -54,6 +61,16 @@ async function checkSharedStatus(browser) {
       });
       assert.equal(labels.at(-1), expected + ' · raspisanie-utgt.github.io');
       if (data === base) assert.ok(labels.join(' ').includes(changed.subject));
+      if (data?.retained_previous || data?.manual_outdated || data?.ocr_uncertain) {
+        await page.goto(URL + '?teacher=' + encodeURIComponent('Трудова С.В.') + '&date=' + day);
+        const banner = page.locator('#banner');
+        await banner.waitFor({ timeout: 5000 });
+        const expectedText = data.retained_previous ? /предыдущей версии/i :
+          data.manual_outdated ? /повторная сверка/i : /требуют проверки/i;
+        assert.match(await banner.innerText(), expectedText);
+        assert.ok(await banner.evaluate(el => el.getBoundingClientRect().bottom <=
+          document.querySelector('#list').getBoundingClientRect().top));
+      }
     }
   } finally { await page.close(); }
 }

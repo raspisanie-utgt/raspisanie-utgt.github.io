@@ -959,6 +959,18 @@
     }).join("");
   }
 
+  function orderWarning(z, where) {
+    var check = "Сверьте пары с распоряжением " + where + ".";
+    if (z.retained_previous) {
+      return "<strong>Показаны замены из предыдущей версии</strong>Новую таблицу прочитать не удалось. " + check;
+    }
+    if (!z.ocr_ok) return "<strong>Замены опубликованы, но таблицу распознать не удалось</strong>" + check;
+    if (z.manual_outdated) {
+      return "<strong>Распоряжение изменилось</strong>Нужна повторная сверка. " + check;
+    }
+    return "<strong>Замены требуют проверки</strong>Часть строк могла быть пропущена или прочитана неверно. " + check;
+  }
+
   function draw(ag, z, date, schedule, now) {
     var g = state.group;
     document.title = "Расписание УТЖТ · " + g;
@@ -978,20 +990,18 @@
       if (z.po_raspisaniyu) {
         cls = "ok";
         html = "<strong>Замен нет</strong>На сайте техникума: занятия по расписанию.";
-      } else if (!z.ocr_ok) {
+      } else if (!z.ocr_ok || z.ocr_uncertain) {
         cls = "warn";
-        html = "<strong>Замены опубликованы, но таблицу распознать не удалось</strong>Посмотрите картинку " + where + ".";
+        html = orderWarning(z, where);
       } else if (ag.off && ag.off.kind === "selfStudy") {
         cls = "info";
         html = "<strong>По распоряжению для " + esc(g) + "</strong>Обычных пар нет. " + esc(ag.off.reason) + ".";
       } else if (z.changes.length) {
         cls = "warn";
-        html = "<strong>Есть замены для " + esc(g) + "</strong>Расписание ниже уже с их учётом." +
-          (z.ocr_uncertain ? " Часть текста распознана неуверенно — сверьтесь с картинкой " + where + "." : "");
+        html = "<strong>Есть замены для " + esc(g) + "</strong>Расписание ниже уже с их учётом.";
       } else {
-        cls = z.ocr_uncertain ? "warn" : "ok";
-        html = "<strong>Замены опубликованы — " + esc(g) + " в них нет</strong>" +
-          (z.ocr_uncertain ? "Но часть строк распознана неуверенно — проверьте по картинке " + where + "." : "Занятия по обычному расписанию.");
+        cls = "ok";
+        html = "<strong>Замены опубликованы — " + esc(g) + " в них нет</strong>Занятия по обычному расписанию.";
       }
     } else if (ag.off) {
       cls = "ok";
@@ -1550,22 +1560,22 @@
 
       var banner = $("banner"), cls = "info", html, where = isDesk() ? "справа" : "ниже"; // где картинка распоряжения
       // распознано неуверенно (у любой группы: перепутанная группа может оказаться чьей угодно) — сверить с картинкой
-      var unsure = d.z && !d.z.po_raspisaniyu && (d.z.ocr_group_doubt || d.z.week_doubt || Object.keys(d.z.all_changes || {}).some(function (g) {
+      var unsure = d.z && !d.z.po_raspisaniyu && (d.z.ocr_uncertain || d.z.manual_outdated || d.z.retained_previous ||
+        d.z.ocr_group_doubt || d.z.week_doubt || Object.keys(d.z.all_changes || {}).some(function (g) {
         return g === "?" || d.z.all_changes[g].some(function (r) { return r.uncertain; });
       }));
       if (d.z && d.z.load_failed) {
         cls = "warn";
         html = '<strong>Не удалось загрузить замены на этот день</strong>Обычное расписание может быть неполным. ' +
           'Проверьте источник. <button type="button" class="retry-data">Повторить</button>';
-      } else if (d.z && !d.z.po_raspisaniyu && !d.z.ocr_ok) {
+      } else if (d.z && !d.z.po_raspisaniyu && (!d.z.ocr_ok || unsure)) {
         cls = "warn";
-        html = "<strong>Замены опубликованы, но таблицу распознать не удалось</strong>Посмотрите картинку " + where + ".";
+        html = orderWarning(d.z, where);
       } else if (d.z && !d.z.po_raspisaniyu) {
         var touched = d.removed.length || d.items.some(function (i) { return i.changed; });
-        cls = touched || unsure ? "warn" : "ok";
+        cls = touched ? "warn" : "ok";
         html = "<strong>Замены на этот день учтены</strong>" +
-          (d.removed.length ? "Часть пар снята — см. ниже." : touched ? "Пары по замене отмечены." : "Ваших пар замены не коснулись.") +
-          (unsure ? " Но часть строк распознана неуверенно — сверьтесь с картинкой " + where + "." : "");
+          (d.removed.length ? "Часть пар снята — см. ниже." : touched ? "Пары по замене отмечены." : "Ваших пар замены не коснулись.");
       } else if (d.z) {
         cls = "ok";
         html = "<strong>Замен нет</strong>На сайте техникума: занятия по расписанию.";
