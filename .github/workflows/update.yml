@@ -105,6 +105,7 @@ jobs:
       - name: Сигнал о сбое (3 неудачи подряд -> задача и пуш)
         if: always() && github.ref == 'refs/heads/main'
         env:
+          SCRAPE_OCR_DATES: ${{ steps.scrape.outputs.ocr_dates }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEALTH_ASSIGNEE: olegskorostrel-wq
         run: >-

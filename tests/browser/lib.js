@@ -15,6 +15,19 @@ const groups = () => read('data/groups/index.json').groups.map((g) => g.group);
 const zdays = () => read('data/zameny/index.json').days;
 // «Сейчас» для проверок с часами: последний день, на который есть замены, 11:00 (идёт 2-я пара)
 const lastZ = () => zdays().slice(-1)[0];
+// У скана с ошибкой OCR нет строк. Всё равно проверяем сам скан, открыв реальную группу.
+function latestScan() {
+  const known = groups();
+  for (const date of zdays().reverse()) {
+    const order = read('data/zameny/' + date + '.json');
+    if (!order.images?.length) continue;
+    const changes = order.all_changes || {};
+    const fallback = known.includes('11-А') ? '11-А' : known[0];
+    const group = changes[fallback] ? fallback : known.find(g => changes[g]) || fallback;
+    return { date, order, group };
+  }
+  throw new Error('В текущих заменах нет распоряжения с изображением');
+}
 const NOW = () => new Date((process.env.NOW_DATE || lastZ()) + 'T11:00:00+03:00');
 
 const WIDTHS = [
@@ -79,4 +92,4 @@ function report(name, problems) {
   console.log(`ИТОГ: проблем ${problems.length}`);
 }
 
-module.exports = { ROOT, read, URL, SHOTS, groups, zdays, lastZ, NOW, WIDTHS, launch, page, open, report, tab, openWhere, openHistory };
+module.exports = { ROOT, read, URL, SHOTS, groups, zdays, lastZ, latestScan, NOW, WIDTHS, launch, page, open, report, tab, openWhere, openHistory };

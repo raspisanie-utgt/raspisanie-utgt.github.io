@@ -1,9 +1,7 @@
 const assert = require('node:assert/strict');
-const { URL, read, lastZ, launch, report } = require('./lib');
+const { URL, read, latestScan, launch, report } = require('./lib');
 
-const date = lastZ();
-const order = read('data/zameny/' + date + '.json');
-const group = order.all_changes['11-А'] ? '11-А' : Object.keys(order.all_changes)[0];
+const { date, order, group } = latestScan();
 const previous = new Date(Date.parse(date + 'T10:00:00+03:00') - 86400000);
 const targetOffset = previous.getUTCDay() === 0 ? 2 : 1;
 if (targetOffset === 2) previous.setUTCDate(previous.getUTCDate() - 1);
@@ -36,6 +34,13 @@ async function checkSharedStatus(browser) {
       order = data; saved = fromCache;
       await page.goto(URL + '?group=' + encodeURIComponent('11-А') + '&date=' + day);
       await page.locator('#list .lesson').first().waitFor({ timeout: 5000 });
+      if (data?.ocr_ok === false) {
+        const banner = page.locator('#banner');
+        await banner.waitFor({ timeout: 5000 });
+        assert.match(await banner.innerText(), /таблицу распознать не удалось/i);
+        assert.ok(await banner.evaluate(el => el.getBoundingClientRect().bottom <=
+          document.querySelector('#list').getBoundingClientRect().top));
+      }
       const labels = await page.evaluate(() => {
         const drawn = [], fill = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {

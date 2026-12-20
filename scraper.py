@@ -14,6 +14,7 @@ import difflib
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -1358,6 +1359,7 @@ def main():
         return 0
     vocab = subject_vocab()
     failed = []
+    unreadable = []
     try:
         for b in ochnoe:
             try:  # одна битая картинка (например, старого дня) не мешает разобрать остальные дни
@@ -1371,6 +1373,7 @@ def main():
                         meta = json.loads(path.read_text(encoding="utf-8"))
                         if meta.get("images") and meta.get("ocr_ok") is False:
                             failed.append(day)
+                            unreadable.append(day)
                             print(f"ОШИБКА {day}: распоряжение требует проверки (OCR)", file=sys.stderr)
             except Exception as e:  # noqa: BLE001
                 failed.append(b["date"])
@@ -1384,6 +1387,10 @@ def main():
     # ошибка — только если не удалось вообще ничего
     if not ochnoe:
         return 2
+    # Не путать успешную загрузку нечитаемой таблицы со сбоем сети или смешанной ошибкой.
+    if unreadable and failed == unreadable and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print("ocr_dates=" + ",".join(sorted(set(unreadable))), file=output)
     # хоть один день не разобрался — сбой (tools/health.py считает подряд и после трёх откроет задачу),
     # остальные дни при этом уже сохранены
     return 1 if failed else 0
