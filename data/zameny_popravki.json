@@ -5588,6 +5588,390 @@
      }
     ]
    }
+  },
+  "2026-12-19": {
+   "images": [
+    "6a655dad785e7be0a6b182e6e91b4a63dc6d5ad9"
+   ],
+   "note": "№102. По изображению сверены 33 строки. У 21-Д, 31-П, 31-А и 41-П день самоподготовки. У 31-Д практика в 1-27. У 41-С в оригинале уроки 5–7. У 11-С на уроках 7–8 аудитория не указана.",
+   "title": "Суббота, 1-я неделя",
+   "all_changes": {
+    "11-П": [
+     {
+      "lessons": [
+       1,
+       2
+      ],
+      "time": null,
+      "subject": "Иностранный язык (английский)",
+      "room": "2-15",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       3,
+       4,
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "11-Д": [
+     {
+      "lessons": [
+       1,
+       2
+      ],
+      "time": null,
+      "subject": "Физика",
+      "room": "1-30",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "11-А": [
+     {
+      "lessons": [
+       1,
+       2,
+       3,
+       4
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "11-С": [
+     {
+      "lessons": [
+       3,
+       4
+      ],
+      "time": null,
+      "subject": "История",
+      "room": "2-10",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       7,
+       8
+      ],
+      "time": null,
+      "subject": "История",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "11-В": [
+     {
+      "lessons": [
+       1,
+       2
+      ],
+      "time": null,
+      "subject": "История",
+      "room": "2-10",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Физика",
+      "room": "2-5",
+      "uncertain": false
+     }
+    ],
+    "11-Л": [
+     {
+      "lessons": [
+       3,
+       4,
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "21-П": [
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Метрология, стандартизация и сертификация",
+      "room": "1-14",
+      "uncertain": false
+     }
+    ],
+    "21-Д": [
+     {
+      "lessons": [],
+      "time": null,
+      "subject": "День самоподготовки",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "21-А": [
+     {
+      "lessons": [
+       1,
+       2
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "История России",
+      "room": "2-10",
+      "uncertain": false
+     }
+    ],
+    "21-С": [
+     {
+      "lessons": [
+       1,
+       2
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       3,
+       4
+      ],
+      "time": null,
+      "subject": "Теория электрических цепей",
+      "room": "1-32",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "МДК.01.01 Технология монтажа электронных устройств и систем",
+      "room": "1-32",
+      "uncertain": false
+     }
+    ],
+    "21-Л": [
+     {
+      "lessons": [
+       3,
+       4,
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "31-П": [
+     {
+      "lessons": [],
+      "time": null,
+      "subject": "День самоподготовки",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "31-Д": [
+     {
+      "lessons": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Учебная практика",
+      "room": "1-27",
+      "uncertain": false
+     }
+    ],
+    "31-А": [
+     {
+      "lessons": [],
+      "time": null,
+      "subject": "День самоподготовки",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "31-С": [
+     {
+      "lessons": [
+       1,
+       2,
+       3,
+       4
+      ],
+      "time": null,
+      "subject": "МДК.03.01 Технология обслуживания и ремонта ТРО",
+      "room": "1-32",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "41-П": [
+     {
+      "lessons": [],
+      "time": null,
+      "subject": "День самоподготовки",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "41-Д": [
+     {
+      "lessons": [
+       1,
+       2
+      ],
+      "time": null,
+      "subject": "МДК.03.02 Обеспечение грузовых перевозок (по видам транспорта)",
+      "room": "1-31",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       3,
+       4
+      ],
+      "time": null,
+      "subject": "МДК.03.01 Транспортно-экспедиционная деятельность (по видам транспорта)",
+      "room": "1-31",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6,
+       7,
+       8
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "41-А": [
+     {
+      "lessons": [
+       1,
+       2
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       3,
+       4
+      ],
+      "time": null,
+      "subject": "Иностранный язык (английский)",
+      "room": "2-15",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6
+      ],
+      "time": null,
+      "subject": "Отменить",
+      "room": "",
+      "uncertain": false
+     }
+    ],
+    "41-С": [
+     {
+      "lessons": [
+       1,
+       2,
+       3,
+       4
+      ],
+      "time": null,
+      "subject": "МДК.04.01 Планирование и организация работы структурного подразделения",
+      "room": "1-9",
+      "uncertain": false
+     },
+     {
+      "lessons": [
+       5,
+       6,
+       7
+      ],
+      "time": null,
+      "subject": "Физическая культура",
+      "room": "1-33",
+      "uncertain": false
+     }
+    ]
+   }
   }
  }
 }

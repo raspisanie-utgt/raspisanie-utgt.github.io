@@ -20,10 +20,10 @@
    ]
   }
  ],
- "title": "",
+ "title": "Среда, 1-я неделя",
  "po_raspisaniyu": false,
  "ocr_ok": true,
- "ocr_uncertain": true,
+ "ocr_uncertain": false,
  "ocr_group_doubt": false,
  "week_doubt": false,
  "groups_in_order": [
@@ -56,14 +56,14 @@
     "time": null,
     "subject": "Отменить",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    },
    {
     "lessons": [],
     "time": "14:00",
-    "subject": "Меропоиятие",
+    "subject": "Мероприятие",
     "room": "1-34",
-    "uncertain": true
+    "uncertain": false
    },
    {
     "lessons": [
@@ -474,5 +474,6 @@
     "uncertain": false
    }
   ]
- }
+ },
+ "checked_by_hand": "№99. Сверены 37 строк. У 11-П отменены уроки 3–5. Мероприятие в 14:00 в актовом зале, время окончания не указано."
 }
