@@ -55,6 +55,26 @@ def test_saved_review_checks_original_and_reaches_history_once(tmp_path, monkeyp
         assert path.read_text(encoding="utf-8") == original
 
 
+def test_reprocess_respects_saved_review_and_checks_local_scan(tmp_path, monkeypatch):
+    day = "2026-12-16"
+    image = tmp_path / (day + "-1.png")
+    image.write_bytes(b"verified image")
+    record = {"date": day, "images": [{"file": image.name, "sha1": hashlib.sha1(image.read_bytes()).hexdigest()}],
+              "all_changes": {"11-А": [{"subject": "История"}]}}
+    path = tmp_path / (day + ".json")
+
+    def unexpected_ocr(*args, **kwargs):
+        raise AssertionError("Проверенную запись или подменённый скан нельзя перераспознавать")
+
+    monkeypatch.setattr(scraper, "ocr_table", unexpected_ocr)
+    for checked, content in [(True, b"verified image"), (False, b"different image")]:
+        image.write_bytes(content)
+        original = json.dumps(dict(record, checked_by_hand=checked))
+        path.write_text(original, encoding="utf-8")
+        scraper.reprocess(tmp_path, vocab=["История"])
+        assert path.read_text(encoding="utf-8") == original
+
+
 def test_history_keeps_original_and_distinguishes_failed_partial_and_verified(tmp_path, monkeypatch):
     folder = tmp_path / "data/archive"
     folder.mkdir(parents=True)

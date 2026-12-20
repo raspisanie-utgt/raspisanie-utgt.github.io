@@ -1141,14 +1141,16 @@ def protect_compact_order(meta, tables):
 
 
 def retain_previous_on_failure(meta, old):
-    """A failed empty read is not evidence that previously published changes vanished."""
-    if meta.get('images') and not meta.get('ocr_ok') and not meta.get('all_changes'):
-        meta['ocr_uncertain'] = True
-        if old and old.get('all_changes'):
-            meta['all_changes'] = old['all_changes']
-            meta['groups_in_order'] = old.get('groups_in_order') or sorted(old['all_changes'])
-            meta['title'] = meta.get('title') or old.get('title', '')
-            meta['retained_previous'] = True
+    """Если не прочитана хотя бы одна страница, не смешиваем неполные строки с прежним расписанием."""
+    if not meta.get('images') or meta.get('ocr_ok'):
+        return meta
+    meta.update(ocr_uncertain=True, all_changes={}, groups_in_order=[])
+    meta.pop('retained_previous', None)
+    if old and old.get('all_changes') and (old.get('ocr_ok') is not False or old.get('retained_previous')):
+        meta['all_changes'] = old['all_changes']
+        meta['groups_in_order'] = old.get('groups_in_order') or sorted(old['all_changes'])
+        meta['title'] = old.get('title') or meta.get('title', '')
+        meta['retained_previous'] = True
     return meta
 
 
@@ -1241,18 +1243,11 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
             if key in old:
                 meta[key] = old[key]
         meta["ocr_retry_at"] = now.isoformat(timespec="minutes")
-        # A failed alternate read must not replace an earlier non-empty result.
-        if not meta["ocr_ok"] and old.get("all_changes"):
-            for key in ("all_changes", "groups_in_order", "title"):
-                if key in old:
-                    meta[key] = old[key]
-            meta["ocr_uncertain"] = True
-            meta["retained_previous"] = True
     payload = json.dumps(meta, ensure_ascii=False, indent=1)
     for img, blob in zip(images, blobs):
         write_atomic(out_dir / img["file"], blob)
     write_atomic(meta_path, payload)
-    log(f"{date}: {len(images)} картинок, групп с заменами {len(all_changes)}, ocr_ok={meta['ocr_ok']}")
+    log(f"{date}: {len(images)} картинок, групп с заменами {len(meta['all_changes'])}, ocr_ok={meta['ocr_ok']}")
     return True
 
 
@@ -1261,10 +1256,13 @@ def reprocess(out_dir=OUT_DIR, vocab=None, log=print):
     vocab = vocab or subject_vocab()
     for path in sorted(out_dir.glob("????-??-??.json")):
         meta = json.loads(path.read_text(encoding="utf-8"))
-        if meta.get("manual"):
+        if meta.get("manual") or meta.get("checked_by_hand"):
             log(f"{meta['date']}: замена сверена вручную — не трогаю")
             continue
         if not meta["images"]:
+            continue
+        if not matching_originals(out_dir, meta["images"]):
+            log(f"{meta['date']}: исходные изображения отсутствуют или изменились — нужна повторная загрузка")
             continue
         tables = []
         for i in meta["images"]:
@@ -1289,7 +1287,7 @@ def reprocess(out_dir=OUT_DIR, vocab=None, log=print):
         meta.pop('retained_previous', None)
         retain_previous_on_failure(meta, old)
         write_atomic(path, json.dumps(meta, ensure_ascii=False, indent=1))
-        log(f"{meta['date']}: групп с заменами {len(all_changes)}")
+        log(f"{meta['date']}: групп с заменами {len(meta['all_changes'])}")
 
 
 def write_index(out_dir=OUT_DIR, today=None):
