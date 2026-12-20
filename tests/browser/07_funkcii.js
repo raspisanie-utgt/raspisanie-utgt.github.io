@@ -171,16 +171,36 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
     });
 
     await step(T + 'змейка', async () => {
+      ok(await p.evaluate(() => !window.Snake && !document.querySelector('script[src*="snake.js"]')), T + 'змейка загрузилась заранее');
+      const before = p.url();
       await p.evaluate(() => document.activeElement && document.activeElement.blur());
       if (s.mob) { for (let i = 0; i < 5; i++) await p.tap('.disclaimer'); } else { for (const k of 'wasd') await p.keyboard.press(k); }
       await p.waitForSelector('.snake canvas', { state: 'visible' });
       if (!s.mob) { await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowLeft'); }
-      await p.waitForTimeout(5000);
+      await p.waitForSelector('.snake[data-mode="over"]', { timeout: 7000 });
       ok((await p.textContent('.snake-hint')).includes('заново'), T + 'змейка не показала проигрыш');
       if (!s.mob) { await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); }
       else await p.click('.snake-close');
       await p.waitForTimeout(300);
-      ok(!(await p.isVisible('.snake')), T + 'змейка не закрылась');
+      ok(!(await p.$('.snake, html.snake-on')) && p.url() === before, T + 'после змейки не вернулось расписание');
+    });
+
+    await step(T + 'ссылка на змейку и пауза', async () => {
+      const game = await page(b, { w: s.w, h: 800, mob: s.mob });
+      try {
+        const query = '?group=' + encodeURIComponent('11-А');
+        await game.goto(URL + query + '&game=snake');
+        await game.waitForSelector('.snake[data-mode="ready"] canvas');
+        await game.click('.snake-action');
+        await game.click('.snake-pause');
+        await game.clock.runFor(3000);
+        ok(await game.isVisible('.snake[data-mode="paused"] .snake-message'), T + 'партия продолжилась на паузе');
+        await game.click('.snake-action');
+        ok(await game.isVisible('.snake[data-mode="play"] canvas'), T + 'змейка не возобновилась');
+        await game.keyboard.press('Escape');
+        ok(game.url() === URL + query && !(await game.$('.snake, html.snake-on')), T + 'ссылка игры сбросила выбор группы');
+        P.push(...game.errs.map(e => T + 'змейка: ' + e));
+      } finally { await game.ctx.close(); }
     });
 
     if (s.mob) await step(T + 'свайпы по дням', async () => {
