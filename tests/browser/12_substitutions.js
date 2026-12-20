@@ -96,18 +96,21 @@ async function checkSharedStatus(browser) {
       }
     }
     // У 31-Д в календаре практика. Только распоряжение задаёт время и кабинет.
-    order = { ...base, all_changes: { '31-Д': [{ ...changed, subject: 'Учебная практика', room: '1-27' }] } };
+    order = { ...base, all_changes: { '31-Д': [{ ...changed, lessons: [3, 4, 5, 6, 7, 8],
+      subject: 'Учебная практика', room: '1-27' }] } };
     saved = false;
     await page.goto(URL + '?group=' + encodeURIComponent('31-Д') + '&date=2026-12-16');
     await page.locator('#list .lesson, #list .empty').first().waitFor({ timeout: 5000 });
     await page.locator('#nextList .lesson').filter({ hasText: '1-27' }).first().waitFor({ timeout: 3500 });
     assert.match(await page.locator('#nextList').innerText(), /Учебная практика/i);
+    assert.match(await page.locator('#nextM').innerText(), /^3 пары ·/);
     // Вечером вкладка и метка «Завтра» открывают один день одновременно.
     requests = 0;
     await page.clock.setFixedTime(new Date('2026-12-16T22:00:00+03:00'));
     await page.goto(URL + '?group=' + encodeURIComponent('31-Д'));
     await page.locator('#list .lesson').filter({ hasText: '1-27' }).first().waitFor({ timeout: 5000 });
     assert.equal(requests, 1, 'Для расписания и метки достаточно одного запроса');
+    assert.match(await page.locator('#dayHeadM').innerText(), /^3 пары ·/);
   } finally { await page.close(); }
 }
 

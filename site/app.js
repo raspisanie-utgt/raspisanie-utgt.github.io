@@ -1127,10 +1127,20 @@
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return "sc" + (h % 10);
   }
+  // Одна карточка практики может занимать несколько пар, а две подгруппы — одну.
+  // Отдельное мероприятие и классный час (номер 0) не занимают номер пары.
+  function pairCount(items) {
+    var slots = {};
+    items.forEach(function (it) {
+      (it.lessons || []).forEach(function (n) { if (n > 0) slots[Math.ceil(n / 2)] = true; });
+    });
+    return Object.keys(slots).length;
+  }
+  function pairLabel(n) { return n + " " + C.plural(n, "пара", "пары", "пар"); }
   function pairsMeta(ag, date, now) {
     if (!ag.items.length) return "";
-    var n = ag.items.length, first = ag.items[0], last = ag.items[n - 1];
-    return n + " " + C.plural(n, "пара", "пары", "пар") + " · " +
+    var n = pairCount(ag.items), first = ag.items[0], last = ag.items[ag.items.length - 1];
+    return (n ? pairLabel(n) + " · " : "") +
       (date === now.date && now.minutes >= first.start && last.endText ? "до " + last.endText : "с " + first.startText);
   }
   function dayLabel(date, now) {
@@ -1727,8 +1737,9 @@
       teacherHeader();
       setTitle("Неделя: " + C.dayMonth(dates[0]) + " — " + C.dayMonth(dates[5]));
       $("week").textContent = days[0].week + "-я неделя";
-      var total = days.reduce(function (n, d) { return n + d.items.length; }, 0);
-      $("weekView").innerHTML = '<p class="total">' + total + " " + C.plural(total, "пара", "пары", "пар") + " за неделю</p>" +
+      var counts = days.map(function (d) { return pairCount(d.items); });
+      var total = counts.reduce(function (n, count) { return n + count; }, 0);
+      $("weekView").innerHTML = '<p class="total">' + pairLabel(total) + " за неделю</p>" +
         days.map(function (d, i) {
           var date = dates[i];
           var body = d.items.length ? d.items.map(function (it) {
@@ -1741,7 +1752,7 @@
                 (it.groups.length > 1 ? "Поток: " : "Группа: ") + it.groups.join(", ")].concat(roomPlaces(it.rooms.join(" / ")))) + "</li>";
           }).join("") : '<li class="none">' + (d.holiday ? esc(d.holiday.name) : "Пар нет") + "</li>";
           return weekDayHTML(date, i, now, (date === now.date ? ' <span class="tag state">сегодня</span>' : "") +
-            (d.items.length ? ' <span class="cnt">' + d.items.length + " " + C.plural(d.items.length, "пара", "пары", "пар") + "</span>" : ""),
+            (counts[i] ? ' <span class="cnt">' + pairLabel(counts[i]) + "</span>" : ""),
             body, d.items.length, d.z);
         }).join("") + '<p class="hint">Замены учтены на дни, на которые их уже опубликовали.</p>';
       animIn($("weekView"));
