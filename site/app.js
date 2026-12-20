@@ -1595,7 +1595,9 @@
     // открытое окно (выбор группы, история) не прерываем — ждём, пока закроют.
     var hadWorker = !!navigator.serviceWorker.controller, reloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (!hadWorker || reloading) return;
+      if (!hadWorker) { hadWorker = true; return; }
+      // При ручном обновлении переход выполнит сама кнопка один раз.
+      if (reloading || ($("forceRefresh") && $("forceRefresh").disabled)) return;
       reloading = true;
       (function go() {
         if (document.querySelector("dialog[open]") || document.documentElement.classList.contains("snake-on")) { setTimeout(go, 1500); return; }

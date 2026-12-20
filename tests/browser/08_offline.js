@@ -10,6 +10,10 @@ function serve(dir, network) {
   const srv = http.createServer((req, res) => {
     const pathname = decodeURIComponent(req.url.split('?')[0]);
     if (network.unavailable && pathname === '/data/groups/11a.json') {
+      if (network.unavailable === 'truncated') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        return res.end('{"group":"11-А","days":');
+      }
       res.writeHead(503); return res.end();
     }
     let f = path.join(dir, pathname);
@@ -48,8 +52,9 @@ function serve(dir, network) {
     await p.waitForTimeout(800);
     ok((await p.evaluate(() => document.getElementById('netBtn').className)).includes('off'), 'без интернета значок не «нет интернета»');
     for (const g of ['21-С', '41-П']) {
-      await p.goto(url + '?group=' + encodeURIComponent(g)).catch(() => {});
+      await p.goto(url + '?group=' + encodeURIComponent(g) + '&v=shared').catch(() => {});
       ok(await p.waitForSelector('#list .lesson, #list .empty', { timeout: 10000 }).then(() => true, () => false), 'без интернета не открылась группа ' + g);
+      ok(await p.locator('#groupName').textContent() === g, 'офлайн-ссылка с параметром v открыла чужую группу');
     }
     await ctx.setOffline(false);
     // 503 отдаёт сам сервер, чтобы запрос прошёл через реальный service worker.
@@ -59,6 +64,12 @@ function serve(dir, network) {
       'HTTP 503: расписание из офлайн-кэша не показалось');
     ok(/показано сохранённое/i.test(await p.locator('#netBtn').getAttribute('aria-label')),
       'HTTP 503: расписание из кэша не помечено как сохранённое');
+    network.unavailable = 'truncated';
+    const recovered = await p.evaluate(async () => {
+      const r = await fetch('data/groups/11a.json', { cache: 'no-store' });
+      return r.headers.has('X-Utgt-Saved') && (await r.json()).group === '11-А';
+    }).catch(() => false);
+    ok(recovered, 'оборванный JSON с HTTP 200 заменил сохранённое расписание');
     network.unavailable = false;
     await ctx.setOffline(true);
     await ctx.setOffline(false);
@@ -69,13 +80,37 @@ function serve(dir, network) {
     await p.goto(url + '?group=11-%D0%90'); await p.waitForSelector('#list .lesson, #list .empty'); await p.waitForTimeout(1500);
     ok((await p.evaluate(() => document.getElementById('netBtn').className)).includes('slow'), 'медленная сеть: значок не «медленный»');
     network.slow = false;
+    // У другого сайта на том же домене свой кэш. Частичное обновление
+    // (страница доступна, а расписание 11-А нет) не должно стирать ни один из двух.
+    const previous = await p.evaluate(async () => {
+      await caches.open('utgt-preview-0123456789');
+      return (await caches.keys()).find(k => /^utgt-[0-9a-f]{10}$/.test(k));
+    });
+    network.unavailable = true;
+    const worker = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'sw.js'), worker.replace(previous, 'utgt-1234567890'));
+    let warned = false;
+    p.once('dialog', async d => { warned = d.message().includes('Не удалось'); await d.dismiss(); });
+    await p.locator('#forceRefresh').click();
+    await p.waitForSelector('#forceRefresh:enabled');
+    const retained = await p.evaluate(() => caches.keys());
+    ok(warned && retained.includes(previous) && !retained.includes('utgt-1234567890'),
+      'при обрыве обновления не сохранилась предыдущая версия');
+    network.unavailable = false;
     // новая версия: меняем текст и версию кеша — страница должна обновиться сама
     fs.writeFileSync(path.join(dir, 'index.html'), fs.readFileSync(path.join(dir, 'index.html'), 'utf8').replace('Если нажать на урок', 'ПРОВЕРКА нажать на урок'));
-    fs.writeFileSync(path.join(dir, 'sw.js'), fs.readFileSync(path.join(dir, 'sw.js'), 'utf8').replace(/utgt-[0-9a-f]+/, 'utgt-proverka'));
+    fs.writeFileSync(path.join(dir, 'sw.js'), worker.replace(previous, 'utgt-1234567891'));
     await ctx.route(url, async (r) => { await new Promise((x) => setTimeout(x, 2000)); r.continue().catch(() => {}); });
     await p.goto(url + '?group=11-%D0%90'); let got = false;
     for (let i = 0; i < 30 && !got; i++) { await p.waitForTimeout(1000); got = await p.evaluate(() => (document.getElementById('lessonHint') || {}).textContent || '').then((t) => t.startsWith('ПРОВЕРКА'), () => false); }
     ok(got, 'новая версия сайта не применилась сама за 30 с');
+    // Онлайн новая разметка может прийти ещё до установки её офлайн-копии.
+    const installed = await p.waitForFunction(async old => {
+      const keys = await caches.keys();
+      return keys.includes('utgt-1234567891') && !keys.includes(old) && keys.includes('utgt-preview-0123456789');
+    }, previous, { timeout: 15000 }).then(() => true, () => false);
+    ok(installed,
+      'после установки нужно удалить только старую версию самого расписания');
     errs.forEach((e) => P.push('JS: ' + e));
     await ctx.close();
   } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
