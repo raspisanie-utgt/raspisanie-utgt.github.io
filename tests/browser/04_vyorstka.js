@@ -2,7 +2,7 @@
 // светлая и тёмная тема. Всё раскрыто. Ничего не вылезает за карточки и экран, текст не обрезается,
 // длинное в окнах листается.
 const assert = require('node:assert/strict');
-const { URL, WIDTHS, groups, lastZ, read, launch, page, report, tab, openWhere, openHistory } = require('./lib');
+const { URL, WIDTHS, groups, latestScan, launch, page, report, tab, openWhere, openHistory } = require('./lib');
 
 function layoutCheck() {
   const bad = [];
@@ -51,8 +51,8 @@ const openAll = (p) => p.evaluate(() => {
 });
 
 async function checkWideAspect(p, s, check) {
-  const order = read('data/zameny/' + lastZ() + '.json');
-  const group = order.all_changes['11-А'] ? '11-А' : Object.keys(order.all_changes)[0];
+  const { date, group } = latestScan();
+  await p.clock.setFixedTime(new Date(date + 'T11:00:00+03:00'));
   await p.goto(URL + '?group=' + encodeURIComponent(group));
   await p.locator('#list .lesson, #list .empty').first().waitFor();
   await tab(p, 'week');

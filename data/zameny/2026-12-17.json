@@ -20,10 +20,10 @@
    ]
   }
  ],
- "title": "Четверг. ]-я неделя",
+ "title": "Четверг, 1-я неделя",
  "po_raspisaniyu": false,
  "ocr_ok": true,
- "ocr_uncertain": true,
+ "ocr_uncertain": false,
  "ocr_group_doubt": false,
  "week_doubt": false,
  "groups_in_order": [
@@ -361,7 +361,7 @@
     "time": null,
     "subject": "Учебная практика",
     "room": "1-27",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "31-А": [
@@ -485,5 +485,6 @@
     "uncertain": false
    }
   ]
- }
+ },
+ "checked_by_hand": "№100. Сверены 39 строк. Кабинет 1-27 у 31-Д указан в оригинале. Для 41-С указано только начало в 12:00 и отдельно отменены уроки 7–8."
 }

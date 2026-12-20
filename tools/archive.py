@@ -26,6 +26,9 @@ FIELDS = ("title", "po_raspisaniyu", "ocr_ok", "ocr_uncertain", "fetched_at", "f
 def record(meta):
     rec = {k: meta.get(k) for k in FIELDS}
     rec["images"] = [i["file"] for i in meta.get("images", [])]
+    for k in ("retained_previous", "week_doubt", "ocr_group_doubt", "manual_outdated", "checked_by_hand"):
+        if meta.get(k):
+            rec[k] = True  # Never copy the operator's private review note.
     return rec
 
 
@@ -66,13 +69,21 @@ def update(zameny=ZAMENY, archive=ARCHIVE, log=print):
         days = months.setdefault(month, read_month(month))
         rec = record(meta)
         old = days.get(meta["date"])
-        if old and {k: v for k, v in old.items() if k != "fetched_at"} == \
-                {k: v for k, v in rec.items() if k != "fetched_at"}:
+        unchanged = old and {k: v for k, v in old.items() if k != "fetched_at"} == \
+            {k: v for k, v in rec.items() if k != "fetched_at"}
+        # Скан могут прислать позже самой таблицы. Сверяем наличие каждой
+        # картинки до пропуска неизменного дня, пока оригинал ещё не удалён.
+        for name in rec["images"]:
+            src, dst = zameny / name, archive / "img" / name
+            if unchanged and dst.is_file() and dst.stat().st_size:
+                continue
+            if src.is_file():
+                compress_image(src, dst)
+                if unchanged:
+                    log(f"архив: восстановлена картинка {name}")
+        if unchanged:
             continue
         days[meta["date"]] = rec
-        for name in rec["images"]:
-            if (zameny / name).exists():
-                compress_image(zameny / name, archive / "img" / name)
         log(f"архив: {meta['date']} {'обновлён' if old else 'добавлен'}")
     for month, days in months.items():
         new = dict(sorted(days.items()))
