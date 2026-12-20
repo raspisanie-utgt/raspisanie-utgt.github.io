@@ -65,7 +65,8 @@
 .desk .wrap:has(.next-day[hidden]) #dayView { grid-column: 1 / 3; }
 .desk #weekView { grid-column: 1 / 3; grid-row: 1; }
 .next-day2, .next-day3, .next-day4 { display: none; }  /* ещё дни — только на широких мониторах (ниже) */
-.desk .desk-side { grid-column: 3; grid-row: 1 / 3; position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+/* Длинный скан, плитки и подвал прокручиваются вместе со страницей. */
+.desk .desk-side { grid-column: 3; grid-row: 1; min-width: 0; padding-right: 4px; }
 
 .desk .col-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 14px; font-size: 24px; }
 .desk .col-head small { font-size: 15px; font-weight: 500; color: var(--muted); white-space: nowrap; }
@@ -115,7 +116,7 @@
   flex: 0 0 38px; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
   font-style: normal; font-size: 20px; background: var(--accent-soft);
 }
-.desk .tile span { min-width: 0; overflow-wrap: break-word; }
+.desk .tile > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .desk .tile b { display: block; font-size: 15px; line-height: 1.25; }
 .desk .tile small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
 .desk .tile small .on { color: var(--ok); font-weight: 600; }
@@ -123,6 +124,7 @@
 /* правый столбец узкий — иконка над текстом, чтобы длинные названия влезали */
 @media (max-width: 1400px) {
   .desk .tile { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .desk .tile > span { align-self: stretch; }
   .desk .tile b { font-size: 14.5px; }
 }
 
@@ -175,7 +177,7 @@
 }
 /* маленький компьютер (до 1280): два столбца — дни друг под другом, справа замены и новости */
 @media (max-width: 1279px) {
-  .desk .wrap { grid-template-columns: minmax(0, 1fr) 320px; }
+  .desk .wrap { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: max-content max-content 1fr; }
   .desk #dayView, .desk .wrap:has(.next-day[hidden]) #dayView { grid-column: 1; }
   .desk .next-day { grid-column: 1; grid-row: 2; margin-top: 28px; }
   .desk #weekView { grid-column: 1; }

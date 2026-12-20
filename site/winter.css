@@ -1,0 +1,129 @@
+.appearance-button { flex: 0 0 auto; }
+/* Две кнопки оформления остаются рядом и на узких телефонах. */
+@media (max-width: 375px) {
+  .top .chips { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding-bottom:6px; }
+  .top .chips > button { margin:0; max-width:100%; overflow-wrap:anywhere; }
+  .top .chips #groupBtn { min-width:0; padding-inline:7px; gap:4px; font-size:16px; }
+  .top .chips .theme-btn { justify-content:center; padding:0 8px; }
+  .top .chips .theme-btn:not(.show) { width:36px; gap:0; }
+  .top .chips .my-group-back { flex-basis:100%; }
+}
+@media (max-width: 342px) {
+  .top { column-gap:5px; }
+  .top .clock-row { gap:3px; }
+  .top .clock span { font-size:23px; }
+  .top .chips { gap:3px; }
+}
+@media (max-width: 314px) {
+  .top .chips { max-width:144px; }
+  .top .clock span { font-size:21px; }
+  .top .eyebrow { grid-column:1 / -1; }
+  .top .clock { grid-row:1; }
+}
+.appearance-dialog {
+  box-sizing: border-box;
+  width: min(400px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+}
+.appearance-dialog::backdrop { background: rgb(0 0 0 / .48); }
+.appearance-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.appearance-head h2 { margin: 0; font-size: 20px; }
+.appearance-close {
+  width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--text); cursor: pointer;
+}
+.appearance-dialog label { display: block; margin-top: 12px; font-weight: 600; }
+.appearance-dialog label[hidden] { display: none; }
+.appearance-dialog label[for="appearanceRange"] { display: inline-block; }
+.appearance-dialog output { margin-inline-start: 4px; }
+.appearance-dialog select, .appearance-dialog input[type="range"] { display: block; width: 100%; margin-top: 4px; }
+.appearance-dialog select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.appearance-dialog input { accent-color: var(--accent); }
+.appearance-dialog .appearance-check { display: flex; align-items: baseline; gap: 8px; font-weight: normal; }
+.appearance-dialog p { font-size: 13px; margin: 12px 0 0; color: var(--muted); }
+.appearance-dialog a { color: var(--accent); }
+.appearance-layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 12; }
+
+.lesson.now::before, .lesson.next::before { z-index: 4; }
+/* The horizontal desktop scroller otherwise clips the snow above the date buttons. */
+.desk .desk-bar .tabs { padding-block: 5px; margin-block: -5px; }
+
+.appearance-button:disabled { opacity:.55; cursor:progress; }
+.appearance-button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.appearance-dialog .appearance-check[hidden] { display:none; }
+.appearance-dialog .appearance-check input { flex-shrink:0; }
+.appearance-dialog .force-refresh { max-width:100%; overflow-wrap:anywhere; }
+.appearance-dialog select { min-width:0; }
+#clearSnow, .storm-close {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;
+  font:inherit; border-radius:999px; padding:0 12px; min-height:34px;
+  color:inherit; border:1px solid #ffffff24; background:#ffffff0b;
+}
+#whiteout button:focus-visible {
+  outline:3px solid #f59d31; outline-offset:2px;
+}
+#snowHint { margin:6px 0 0; line-height:1.35; }
+/* Retain the real SVG progress line, including its minute-accurate stroke length. */
+.lesson .timer.lit { z-index:3; overflow:visible; }
+.lesson.now:has(.timer.lit) { margin-bottom:8px; }
+.lesson .timer.lit rect { opacity:0; }
+.lesson .timer .light-progress { fill:none; stroke:#e9a845; stroke-width:1.65px; stroke-dasharray:100; }
+.lesson .timer .light-wire { fill:none; stroke:#254b4d; stroke-width:1.5px; }
+.lesson .timer .light-bulbs .off .halo, .lesson .timer .light-bulbs .off .shine { display:none; }
+.lesson .timer .light-bulbs .off .glass { fill:#506879; stroke:#91a9b5; stroke-width:1; }
+.lesson .timer .light-tip { transform-box:fill-box; transform-origin:center; }
+html:has(#whiteout[open]) { overflow:hidden; }
+html:has(#whiteout[open]) .appearance-layer { visibility:hidden; }
+/* Native focus and Esc handling, but keep the actual timetable in view. */
+#whiteout {
+  position:fixed; inset:0; padding:0; margin:0; max-width:none; max-height:none;
+  width:100%; height:100%; height:100dvh; border:0; background:transparent;
+  color:#fff; user-select:none; -webkit-user-select:none; overflow:hidden; overscroll-behavior:contain;
+}
+#whiteout[open], #whiteout[open]::backdrop { animation:none; transform:none; }
+#whiteout::backdrop { background:transparent; }
+#whiteout.fast-scale canvas { image-rendering:pixelated; }
+#whiteout canvas { display:block; position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+#whiteout canvas:active { cursor:grabbing; }
+#whiteout canvas + canvas { pointer-events:none; }
+#whiteout .storm-close {
+  position:absolute; right:max(env(safe-area-inset-right),12px); top:max(env(safe-area-inset-top),12px);
+  width:44px; height:44px; font-size:18px; background:#142c4ae0; border-color:#eff8ff70;
+}
+.storm-actions {
+  position:absolute; bottom:max(22px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:7px; pointer-events:none;
+}
+#clearSnow {
+  pointer-events:auto; background:#102e53; color:#fff; border:1px solid #ffffff80;
+  box-shadow:0 4px 16px #0e2b5033; font-weight:650; font-size:16px; padding:0 22px;
+  min-height:48px; gap:9px;
+}
+#clearSnow:hover, #whiteout .storm-close:hover { background:#21497a; }
+#clearSnow:active { transform:translateY(1px); }
+#stormHint {
+  margin:0; white-space:nowrap; font-size:12px; font-weight:500;
+  color:#183250; background:#edf7fff0; padding:3px 11px; border-radius:12px;
+}
+#whiteout.wiping #stormHint { visibility:hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  #whiteout.departing { opacity:0; transition:opacity .32s ease-out; }
+  #stormHint { transition:opacity .2s; }
+  #whiteout.wiping #stormHint { opacity:0; }
+}
+@media (max-height:430px) {
+  .storm-actions { bottom:max(10px,env(safe-area-inset-bottom)); flex-direction:row; }
+  #clearSnow { min-height:44px; font-size:15px; }
+}
+@media (max-height:430px) and (max-width:390px) { #stormHint { display:none; } }
+@media (forced-colors:active) {
+  #whiteout canvas, #stormHint, .timer .light-bulbs, .timer .light-wire, .timer .light-progress { display:none; }
+  #whiteout .storm-close, #clearSnow { background:ButtonFace; color:ButtonText; border:1px solid ButtonText; }
+  .lesson .timer.lit rect { opacity:1; }
+}
