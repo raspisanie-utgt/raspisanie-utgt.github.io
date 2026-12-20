@@ -34,8 +34,10 @@ def test_state_remembers_since_and_what_failed():
 
 def test_unreadable_scan_is_not_reported_as_unavailable_source():
     state, actions = run([BAD] * 3)
+    state["since"] = "2026-12-19T12:27+03:00"
     assert actions == [None, None, "open"]
     title, body = H.failure_message(state, 'https://github.com', '2026-12-21,2026-12-22')
+    assert '19.12.2026 в 12:27 МСК' in body
     assert '21.12.2026, 22.12.2026' in title and 'таблица не распознана' in body
     for dates in (None, '', 'not-a-date'):
         assert H.failure_message(state, 'log', dates)[0] == H.TITLE

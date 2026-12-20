@@ -86,11 +86,15 @@ class Repo:
 def failure_message(state, run, ocr_dates=""):
     count = state["failures"]
     start = state["since"]
-    title = TITLE
-    summary = f"Проверка завершилась с ошибкой {count} раз подряд (с {start} МСК)."
     try:
-        dates = ", ".join(dt.date.fromisoformat(d).strftime("%d.%m.%Y") for d in ocr_dates.split(","))
-    except (AttributeError, ValueError):
+        start = dt.datetime.fromisoformat(start).strftime("%d.%m.%Y в %H:%M")
+    except ValueError:
+        pass  # Не теряем само уведомление из-за формата старой метки времени.
+    title = TITLE
+    summary = f"Неудачных проверок подряд — {count}. Первый сбой {start} МСК."
+    try:
+        dates = ", ".join(dt.date.fromisoformat(d).strftime("%d.%m.%Y") for d in (ocr_dates or "").split(",") if d)
+    except ValueError:
         dates = ""
     if state["failing"] == ["scrape"] and dates:
         title = f"Нужно сверить замены на {dates}"
