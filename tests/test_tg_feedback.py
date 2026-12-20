@@ -56,6 +56,8 @@ def test_commands_and_empty_messages_are_not_issues():
 
 
 class FakeBot:
+    token = "offline-test-key"
+
     def __init__(self, updates):
         self.updates, self.calls = updates, []
 
@@ -70,6 +72,9 @@ class FakeRepo:
 
     def ensure_labels(self):
         pass
+
+    def published(self, marker, since):
+        return any(body.endswith(marker) for body in getattr(self, "bodies", []))
 
     def create_issue(self, title, body, labels, assignees=()):
         self.issues.append((title, labels))
@@ -111,6 +116,68 @@ def test_each_message_is_a_separate_appeal_without_chat_history():
     assert "Ошибка в расписании" not in repo.bodies[1]
     assert all("anya_secret" not in body for body in repo.bodies)
     assert [p["text"] for m, p in bot.calls if m == "sendMessage"] == [T.THANKS, T.THANKS]
+
+
+def test_redelivery_after_failed_ack_does_not_repeat_issue_or_reply():
+    class LostAck(FakeBot):
+        def call(self, method, **params):
+            if "offset" in params:
+                raise RuntimeError("lost ack")
+            return super().call(method, **params)
+
+    updates = [{"update_id": 713268144, "message": msg("/report Кабинет в расписании", chat=970349)}]
+    repo = FakeRepo()
+    with pytest.raises(RuntimeError, match="lost ack"):
+        T.run(LostAck(updates), repo)
+    retry = FakeBot(updates)
+    assert T.run(retry, repo) == 0
+    assert len(repo.issues) == 1
+    assert retry.calls[-1][1]["offset"] == 713268145
+    assert not any(m == "sendMessage" for m, _ in retry.calls)
+    assert all(value not in repo.bodies[0] for value in ("713268144", "970349", FakeBot.token))
+    # Genuine new reports are not duplicates even if their text is identical.
+    assert T.run(FakeBot([dict(updates[0], update_id=713268145)]), repo) == 1
+
+
+def test_timeout_after_creation_and_failed_lookup_do_not_consume_or_duplicate():
+    class Repo(FakeRepo):
+        unavailable = False
+
+        def published(self, marker, since):
+            if self.unavailable:
+                raise RuntimeError("lookup")
+            return super().published(marker, since)
+
+        def create_issue(self, *args, **kwargs):
+            super().create_issue(*args, **kwargs)
+            raise RuntimeError("timeout")
+
+    bot, repo = FakeBot([{"update_id": 35, "message": msg("/report Проверить замену")}]), Repo()
+    with pytest.raises(RuntimeError, match="timeout"):
+        T.run(bot, repo)
+    repo.unavailable = True
+    with pytest.raises(RuntimeError, match="lookup"):
+        T.run(bot, repo)
+    assert all("offset" not in p for _, p in bot.calls)
+    repo.unavailable = False
+    assert T.run(bot, repo) == 0
+    assert len(repo.issues) == 1
+
+
+def test_published_includes_closed_and_paginates_but_ignores_forged_markers():
+    class Session:
+        def get(self, url, headers, params, timeout):
+            from types import SimpleNamespace
+            assert params["state"] == "all" and "since" in params
+            page = params["page"]
+            user = "github-actions[bot]" if page == 2 else "outsider"
+            row = {"body": "текст\n\n<!-- mark -->", "user": {"login": user}, "state": "closed"}
+            return SimpleNamespace(raise_for_status=lambda: None, json=lambda: [row],
+                                   links={"next": {}} if page == 1 else {})
+
+    repo = T.Repo("fake", "org/name", Session())
+    assert repo.published("<!-- mark -->", 1700000000)
+    assert not repo.published("<!-- different -->", 1700000000)
 
 
 def test_run_without_updates_does_nothing():
@@ -179,6 +246,7 @@ def test_real_messages_are_assigned_spam_is_not():
 def test_blocked_user_does_not_block_queue():
     """Человек заблокировал бота (ответ 403) — задача одна, сообщение подтверждено, очередь идёт дальше."""
     class Bot:
+        token = FakeBot.token
         def __init__(self): self.offset = None
         def call(self, method, **k):
             if method == "getUpdates":
@@ -191,6 +259,7 @@ def test_blocked_user_does_not_block_queue():
     class Repo:
         issues = 0
         def ensure_labels(self): pass
+        def published(self, marker, since): return False
         def create_issue(self, *a, **k):
             Repo.issues += 1
             return Repo.issues
