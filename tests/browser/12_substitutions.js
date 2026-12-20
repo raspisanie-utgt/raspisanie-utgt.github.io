@@ -27,14 +27,15 @@ async function checkSharedStatus(browser) {
   const changed = { lessons: [1, 2], room: '1-9',
     subject: 'Техническая эксплуатация железных дорог и безопасность движения (КОНСУЛЬТАЦИЯ)' };
   const base = { date: day, images: [], ocr_ok: true, all_changes: { '11-А': [changed] } };
-  let order, saved;
+  let order, saved, requests = 0;
   try {
     await page.clock.setFixedTime(new Date(moment));
     await page.route('**/status.json', route => route.fulfill({ json: { ok: true, checked_at: moment } }));
     await page.route('**/data/zameny/index.json', route => route.fulfill({ json: { days: order ? [day] : [] } }));
-    await page.route('**/data/zameny/' + day + '.json', route => route.fulfill({
-      json: order, headers: saved ? { 'X-Utgt-Saved': '1' } : {},
-    }));
+    await page.route('**/data/zameny/' + day + '.json', route => {
+      requests++;
+      return route.fulfill({ json: order, headers: saved ? { 'X-Utgt-Saved': '1' } : {} });
+    });
     for (const [data, expected, fromCache] of [
       [null, 'Замены пока не опубликованы'],
       [base, 'С заменами'],
@@ -94,6 +95,19 @@ async function checkSharedStatus(browser) {
         if (data.retained_previous) await checkWeekWarning(page, day, /предыдущей версии/i);
       }
     }
+    // У 31-Д в календаре практика. Только распоряжение задаёт время и кабинет.
+    order = { ...base, all_changes: { '31-Д': [{ ...changed, subject: 'Учебная практика', room: '1-27' }] } };
+    saved = false;
+    await page.goto(URL + '?group=' + encodeURIComponent('31-Д') + '&date=2026-12-16');
+    await page.locator('#list .lesson, #list .empty').first().waitFor({ timeout: 5000 });
+    await page.locator('#nextList .lesson').filter({ hasText: '1-27' }).first().waitFor({ timeout: 3500 });
+    assert.match(await page.locator('#nextList').innerText(), /Учебная практика/i);
+    // Вечером вкладка и метка «Завтра» открывают один день одновременно.
+    requests = 0;
+    await page.clock.setFixedTime(new Date('2026-12-16T22:00:00+03:00'));
+    await page.goto(URL + '?group=' + encodeURIComponent('31-Д'));
+    await page.locator('#list .lesson').filter({ hasText: '1-27' }).first().waitFor({ timeout: 5000 });
+    assert.equal(requests, 1, 'Для расписания и метки достаточно одного запроса');
   } finally { await page.close(); }
 }
 

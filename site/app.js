@@ -146,6 +146,7 @@
       state.data = { groups: r[0].groups, validFrom: r[0].valid_from, validTo: r[0].valid_to, year: r[0].year, bells: r[1], index: r[2] || { days: [] }, status: r[3], calendar: r[4],
         teachers: r[5], info: r[6], rooms: directory };
       state.zamena = {};
+      state.loadingOrders = {};
       state.orderReadAt = {};
       state.loadedAt = A.moscowNow().time;
     });
@@ -179,14 +180,19 @@
     if (state.indexFailed) return Promise.resolve({ load_failed: true, ocr_ok: true, all_changes: {}, changes: [], images: [] });
     if (state.data.index.days.indexOf(date) < 0) return Promise.resolve(null);
     if (state.zamena[date] !== undefined) return Promise.resolve(state.zamena[date]);
-    var orders = state.zamena, readAt = state.orderReadAt;
-    return getJSON("data/zameny/" + date + ".json").then(function (z) {
+    // Метка «Завтра», выбранный день и соседняя колонка могут запросить один файл одновременно.
+    var orders = state.zamena, readAt = state.orderReadAt, loading = state.loadingOrders;
+    if (loading[date]) return loading[date];
+    loading[date] = getJSON("data/zameny/" + date + ".json").then(function (z) {
+      delete loading[date];
       orders[date] = z;
       readAt[date] = Date.now();
       return z;
     }, function () {
+      delete loading[date];
       return { load_failed: true, ocr_ok: true, all_changes: {}, changes: [], images: [] };
     });
+    return loading[date];
   }
 
   function refreshSelectedOrder() {
@@ -282,14 +288,16 @@
   // или преподавателя, а вкладку с тех пор не открывали. Открыл «Завтра» — точка пропадает.
   var SEEN_KEY = "utgt-seen";
   function drawTomorrowDot(now) {
+    var token = render.token;
     var who = state.group || state.teacher, btn = document.querySelector('.tabs .strip[data-day="1"]') || document.querySelector('.tabs button[data-day="1"]');
     if (!who || !btn) return;
     var date = A.addDays(params.get("date") || now.date, 1);
     zamenaFor(date).then(function (z) {
-      if (!z || z.po_raspisaniyu) return false;
+      if (outdated(token) || !z || z.po_raspisaniyu) return false;
       if (state.teacher) return teacherDay(date).then(function (d) { return d.removed.length > 0 || d.items.some(function (i) { return i.changed; }); });
       return (zamenaForGroup(z, state.group).changes || []).length > 0;
     }).then(function (mine) {
+      if (outdated(token)) return;
       var key = who + "|" + date + "|" + (state.zamena[date] ? (state.zamena[date].images || []).map(function (i) { return i.sha1 || i.file; }).join(",") : "");
       if (mine && state.offset === 1) store(SEEN_KEY, key);
       var show = !!mine && state.offset !== 1 && store(SEEN_KEY) !== key, dot = btn.querySelector(".tab-dot");
@@ -1138,28 +1146,53 @@
   // следующие учебные дни после date (пропуская воскресенья, праздники, каникулы) — вторым столбцом,
   // на широких мониторах (21:9, 32:9) — ещё до трёх: сколько столбцов показать, решает desktop.css
   var NEXT = ["", "2", "3", "4"];
+  // Те же пороги, что и у .next-day2/3/4 в desktop.css. Не загружаем скрытые дни.
+  var nextWidths = [2200, 3200, 4200].map(function (width) {
+    var mq = window.matchMedia("(min-width: " + width + "px)");
+    function resizeDays() {
+      if (state.initialized && isDesk() && state.group && !state.teacher && state.offset !== "week") render();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", resizeDays);
+    else if (mq.addListener) mq.addListener(resizeDays);
+    return mq;
+  });
   function hideNext() { NEXT.forEach(function (n) { $("nextDay" + n).hidden = true; }); }
   function renderNext(date, now) {
     var g = state.group, token = render.token;
     scheduleFor(g).then(function (schedule) {
       if (outdated(token) || !isDesk()) return;
-      var days = [];
-      for (var i = 1; i <= 35 && days.length < NEXT.length; i++) {
-        var c = A.addDays(date, i);
-        if (A.isoWeekday(c) !== 7 && build(c, schedule, null).items.length) days.push(c);
-      }
-      return Promise.all(NEXT.map(function (n, k) {
-        var d = days[k];
-        if (!d) { $("nextDay" + n).hidden = true; return null; }
-        return zamenaFor(d).then(function (raw) {
+      var offset = 1, shown = 0, limit = 1 + nextWidths.filter(function (mq) { return mq.matches; }).length;
+      if (renderNext.group !== g || renderNext.date !== date) hideNext();
+      renderNext.group = g;
+      renderNext.date = date;
+      // На практике занятие может появиться только в распоряжении. Берём кандидатов
+      // по числу свободных колонок, не скачиваем все распоряжения за месяц.
+      function fill() {
+        var days = [];
+        while (offset <= 35 && days.length < limit - shown) {
+          var d = A.addDays(date, offset++);
+          if (A.isoWeekday(d) === 7) continue;
+          var regular = build(d, schedule, null);
+          if (regular.expired) { offset = 36; break; }
+          if (regular.items.length || state.data.index.days.indexOf(d) >= 0) days.push({ date: d, regular: regular });
+        }
+        return Promise.all(days.map(function (day) { return zamenaFor(day.date); })).then(function (orders) {
           if (outdated(token) || !isDesk()) return;
-          var z = zamenaForGroup(raw, g), ag = build(d, schedule, z);
-          $("nextT" + n).textContent = dayLabel(d, now);
-          $("nextM" + n).textContent = pairsMeta(ag, d, now);
-          $("nextList" + n).innerHTML = shortOrderWarning(z) + cardsHTML(ag, d, now, zamenaUpdate(z, g));
-          $("nextDay" + n).hidden = false;
+          days.forEach(function (day, i) {
+            var z = zamenaForGroup(orders[i], g), ag = z ? build(day.date, schedule, z) : day.regular;
+            var warning = shortOrderWarning(z);
+            if (!day.regular.items.length && !ag.items.length && !warning) return;
+            var n = NEXT[shown++];
+            $("nextT" + n).textContent = dayLabel(day.date, now);
+            $("nextM" + n).textContent = pairsMeta(ag, day.date, now);
+            $("nextList" + n).innerHTML = warning + cardsHTML(ag, day.date, now, zamenaUpdate(z, g));
+            $("nextDay" + n).hidden = false;
+          });
+          if (days.length && offset <= 35 && shown < limit) return fill();
+          NEXT.slice(shown).forEach(function (n) { $("nextDay" + n).hidden = true; });
         });
-      }));
+      }
+      return fill();
     });
   }
   // полоса дней (две недели без воскресений и «Неделя») — вместо вкладок «Сегодня / Завтра / Неделя»
