@@ -1,5 +1,8 @@
 import copy
+import json
+
 import scraper
+from tools import archive
 
 
 def test_failed_empty_ocr_retains_previous_rows_with_warning():
@@ -37,13 +40,27 @@ def test_failed_first_document_is_marked_uncertain():
     assert meta['ocr_uncertain']
 
 
+def reviewed_changes(date):
+    # Текущие файлы автоматически удаляются по сроку. Архив и сверка остаются.
+    data = scraper.ROOT / 'data'
+    review = json.loads((data / 'zameny_popravki.json').read_text(encoding='utf-8'))['days'][date]
+    saved = archive.read_month(data / 'archive' / f'{date[:7]}.json.gz')[date]
+    assert review['note'] and review['images']
+    assert saved['ocr_ok'] and not saved['ocr_uncertain']
+    assert saved['all_changes'] == review['all_changes']
+    current = data / 'zameny' / f'{date}.json'
+    index = json.loads((data / 'zameny/index.json').read_text(encoding='utf-8'))
+    if date in index['days'] or current.exists():
+        meta = json.loads(current.read_text(encoding='utf-8'))
+        assert meta['ocr_ok'] and meta['checked_by_hand']
+        assert review['images'] == [i['sha1'] for i in meta['images']]
+        assert meta['all_changes'] == saved['all_changes']
+    return saved['all_changes']
+
+
 def test_order82_verified_reference_and_correction():
-    import json
-    from pathlib import Path
-    meta = json.loads((Path(scraper.ROOT) / 'data/zameny/2026-11-26.json').read_text(encoding='utf-8'))
-    changes = meta['all_changes']
+    changes = reviewed_changes('2026-11-26')
     assert len(changes) == 16 and sum(map(len, changes.values())) == 27
-    assert meta['ocr_ok'] and meta['checked_by_hand']
     assert changes['21-С'][1]['subject'] == 'МДК.01.01'
     assert changes['21-С'][1]['room'] == '1-32'
     assert changes['11-П'][0]['room'] == '1-28 / 1-24'
@@ -67,14 +84,7 @@ def test_failed_ocr_retry_is_hourly_and_only_for_current_orders():
 
 
 def test_order94_visual_transcription_and_source_binding():
-    import json
-    from pathlib import Path
-    root = Path(scraper.ROOT)
-    meta = json.loads((root / "data/zameny/2026-12-10.json").read_text(encoding="utf-8"))
-    override = json.loads((root / "data/zameny_popravki.json").read_text(encoding="utf-8"))["days"]["2026-12-10"]
-    assert override["images"] == [i["sha1"] for i in meta["images"]]
-    assert override["all_changes"] == meta["all_changes"]
-    changes = meta["all_changes"]
+    changes = reviewed_changes("2026-12-10")
     assert len(changes) == 19 and sum(map(len, changes.values())) == 42
     assert changes["11-А"] == [{"lessons": [7, 8], "time": None,
         "subject": "Иностранный язык (немецкий)", "room": "1-14", "uncertain": False}]
@@ -82,3 +92,15 @@ def test_order94_visual_transcription_and_source_binding():
     assert changes["11-П"][0]["room"] == "1-8 / 1-14"
     assert changes["31-Д"][0]["subject"] == "Отменить"
     assert changes["31-Д"][-1]["lessons"] == [7]  # В оригинале одиночная семёрка.
+
+
+def test_order103_preserves_the_exception_to_morning_cancellations():
+    changes = reviewed_changes('2026-12-21')
+    assert len(changes) == 19 and sum(map(len, changes.values())) == 56
+    morning = {g for g, rows in changes.items() for r in rows
+               if r['lessons'] == [0] and r['time'] == '08:30' and r['subject'] == 'Отменить'}
+    assert morning == set(changes) - {'21-П'}
+    assert [r['lessons'] for r in changes['21-П']] == [[3, 4], [5, 6]]
+    assert [(r['lessons'], r['subject'], r['room']) for r in changes['11-А'][1:]] == [
+        ([3, 4], 'История', '2-10'), ([5, 6], 'Математика', '1-8')]
+    assert changes['31-Д'][1]['room'] == '1-27'
