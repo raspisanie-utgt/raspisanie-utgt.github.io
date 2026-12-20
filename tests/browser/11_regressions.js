@@ -162,6 +162,25 @@ async function check(browser, name, options, body) {
       });
     });
 
+    // Длинное распоряжение не должно прятать нижние кнопки в отдельной прокрутке.
+    await check(browser, 'side-tiles', { width: 1180, height: 720 }, async (page) => {
+      const side = page.locator('.desk-side');
+      await side.locator('#tiles [data-tile="install"]').waitFor();
+      await side.evaluate(el => {
+        el.querySelector('#tiles').style.marginTop = '110vh';
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      });
+      return side.evaluate(el => {
+        if (el.scrollHeight > el.clientHeight + 1 || el.scrollTop ||
+            el.querySelector('.foot').getBoundingClientRect().bottom > innerHeight + 1)
+          return 'до конца страницы нельзя добраться общей прокруткой';
+        const next = document.querySelector('#nextDay');
+        if (next.getBoundingClientRect().height && next.getBoundingClientRect().top -
+            document.querySelector('#dayView').getBoundingClientRect().bottom > 40)
+          return 'длинная правая колонка оставляет разрыв между днями';
+      });
+    });
+
     // Элемент поверх кнопки темы не должен перехватывать нажатие.
     await check(browser, 'theme-1440', { width: 1440, height: 900 }, async (page) => {
       const button = page.locator('#themeBtn');

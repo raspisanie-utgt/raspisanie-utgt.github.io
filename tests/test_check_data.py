@@ -52,6 +52,7 @@ def test_order_only_titles_are_exact_and_missing_venue_is_only_for_an_event(tmp_
             {'subject': 'Мероприятие', 'room': '1-34'},
             {'subject': 'День самоподготовки', 'room': ''},
             {'subject': 'Математика (КОНСУЛЬТАЦИЯ)', 'room': '1-9'},
+            {'subject': 'Математика (консультация)', 'room': '1-9'},
             {'subject': 'Математика (КОНСУЛЬТАПИЯ)', 'room': '1-9'},
             {'subject': 'Математика', 'room': 'Место уточнить'},
             {'subject': 'Меропоиятие', 'room': '1-34', 'uncertain': True}]}
