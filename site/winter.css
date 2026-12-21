@@ -137,13 +137,13 @@
 #snowHint { margin:6px 0 0; line-height:1.35; }
 /* Retain the real SVG progress line, including its minute-accurate stroke length. */
 .lesson .timer.lit { z-index:3; overflow:visible; }
-.lesson.now:has(.timer.lit) { margin-bottom:8px; }
+.lesson.now:has(.timer.lit) { margin-top:10px; margin-bottom:12px; }
+.lesson.now:has(.timer.lit)::before { z-index:4; }
 .lesson .timer.lit rect { opacity:0; }
-.lesson .timer .light-progress { fill:none; stroke:#e9a845; stroke-width:1.65px; stroke-dasharray:100; }
-.lesson .timer .light-wire { fill:none; stroke:#254b4d; stroke-width:1.5px; }
-.lesson .timer .light-bulbs .off .halo, .lesson .timer .light-bulbs .off .shine { display:none; }
-.lesson .timer .light-bulbs .off .glass { fill:#506879; stroke:#91a9b5; stroke-width:1; }
-.lesson .timer .light-tip { transform-box:fill-box; transform-origin:center; }
+.lesson .timer .light-progress { fill:none; stroke:#efbe6b; stroke-width:1.05px; stroke-dasharray:100; stroke-linejoin:round; }
+.lesson .timer .light-wire, .lesson .timer .light-lead { fill:none; stroke:#375d52; stroke-width:1.85px; stroke-linecap:round; stroke-linejoin:round; }
+.lesson .timer .light-bulbs .off .halo { display:none; }
+.lesson .timer .light-bulbs .off .glass { opacity:.9; }
 html:has(#whiteout[open]) { overflow:hidden; }
 html:has(#whiteout[open]) .appearance-layer { visibility:hidden; }
 /* Native focus and Esc handling, but keep the actual timetable in view. */

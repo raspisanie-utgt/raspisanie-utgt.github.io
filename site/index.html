@@ -102,16 +102,21 @@
     <div id="dayView">
     <!-- подписи столбцов «Сегодня · 3 пары · до 14:20» — только на компьютере (desktop.css) -->
     <h2 class="col-head" id="dayHead"><span id="dayHeadT"></span><small id="dayHeadM"></small></h2>
-    <details id="base" class="base" hidden>
-      <summary id="baseTitle"></summary>
-      <ul id="baseList"></ul>
-    </details>
+    <div class="day-options">
+      <details id="base" class="base" hidden>
+        <summary><span id="baseTitle"></span><span class="base-short">Без замен</span></summary>
+        <ul id="baseList"></ul>
+      </details>
+      <button type="button" class="info-btn" id="infoBtn" aria-controls="banner" aria-expanded="false" hidden>
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <circle cx="10" cy="10" r="8.2"/><path d="M10 9v5M10 6v.2" stroke-linecap="round"/>
+        </svg><span>Замены<span class="info-day"> на день</span></span>
+      </button>
+    </div>
     <section id="banner" class="banner" hidden></section>
     <!-- до первой пары и на перемене: какая пара следующая и через сколько (только телефон) -->
     <div id="nextUp" class="next-up" hidden></div>
     <div class="listbox">
-      <button type="button" id="infoBtn" class="info-btn" aria-controls="banner" aria-expanded="false"
-        aria-label="Замены на этот день" hidden>i</button>
       <section id="list" class="list" aria-label="Уроки" aria-busy="true">
         <!-- пока грузится расписание — серые заготовки карточек -->
         <div class="skel"></div><div class="skel"></div><div class="skel"></div>

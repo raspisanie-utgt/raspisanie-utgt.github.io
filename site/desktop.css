@@ -109,8 +109,7 @@
 
 /* на компьютере места много: плашка о заменах сразу открыта (кнопка «i» не нужна) */
 .desk #banner { display: block !important; }
-.desk .listbox > .info-btn { display: none; }
-.desk .listbox { margin-top: 0; }
+.desk .day-options .info-btn { display: none; }
 
 /* ---------- плитки разделов справа (вместо раскрывающихся «Где преподаватель» и «Полезное») ---------- */
 .desk #tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }

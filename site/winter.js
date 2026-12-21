@@ -5,7 +5,9 @@
   const byId = id => doc.getElementById(id);
   const form = byId('appearanceForm'), settings = byId('appearanceDialog');
   const motion = win.matchMedia('(prefers-reduced-motion: reduce)');
-  const nodes = new Map(), colors = ['#ff515b','#ffc332','#2ce0a7','#41bcff','#ff6ba6','#ffd461'];
+  const nodes = new Map();
+  const colors = ['#ff354c','#ffb332','#0bd795','#309cff','#fe5c93','#ffc955'];
+  let serial = 0;
   let enabled = false, armed = false, snowing = false;
   function svg(name, attrs, parent) {
     const n = doc.createElementNS('http://www.w3.org/2000/svg',name);
@@ -13,10 +15,38 @@
     parent.append(n);
     return n;
   }
+  // Shared gradients and sockets are built once per timer, even when a card changes height.
+  function makeGlass(frame) {
+    const id = 'festoon-' + (++serial) + '-';
+    const defs = svg('defs',{},frame);
+    function gradient(name, stops, options) {
+      const g = svg('radialGradient',{id:id+name,...options},defs);
+      stops.forEach(([offset,color,alpha=1])=>svg('stop',{offset,'stop-color':color,'stop-opacity':alpha},g));
+    }
+    const metal = svg('linearGradient',{id:id+'metal'},defs);
+    ['#081e1c','#55867a','#274c42','#10261e'].forEach((color,i)=>
+      svg('stop',{offset:i/3,'stop-color':color},metal));
+    const socket = svg('g',{id:id+'socket'},defs);
+    svg('path',{d:'M-1.6 1H1.6L2.5 -1V-3.7H-2.5V-1Z',fill:'url(#'+id+'metal)'},socket);
+    svg('path',{d:'M-2.5 -2.7h5M-2 -1.3h4',stroke:'#9ba982','stroke-width':.55,opacity:.8},socket);
+    const shape = 'M-2.2 -3.2C-2.35 -4.1 -4.3 -5 -4.3 -7.5C-4.3 -10.5 -1.8 -13 0 -13C1.8 -13 4.3 -10.5 4.3 -7.5C4.3 -5 2.35 -4.1 2.2 -3.2Z';
+    colors.forEach((color,i)=>{
+      gradient('glass'+i,[[0,color],[.48,color,.88],[.84,'#12213a',.86],[1,color]],{cx:'.36',cy:'.47',r:'.69'});
+      gradient('hot'+i,[[0,'#fffef3'],[.18,'#fff9ca'],[.5,color],[.86,color,.55],[1,color,.08]],{cy:'.56',r:'.67'});
+      gradient('glow'+i,[[0,color,.94],[.26,color,.68],[.58,color,.2],[1,color,0]]);
+      const lamp = svg('g',{id:id+'on'+i},defs);
+      svg('circle',{cy:-8,r:17,fill:'url(#'+id+'glow'+i+')'},lamp);
+      svg('path',{d:shape,fill:'url(#'+id+'hot'+i+')',stroke:color,'stroke-width':.65},lamp);
+      svg('path',{d:'M-1.25 -7.1Q0 -10.7 1.25 -7.1',stroke:'#fffdea','stroke-width':1.05,fill:'none'},lamp);
+    });
+    const highlight = svg('g',{id:id+'reflection'},defs);
+    svg('path',{d:'M-2.7 -8.7Q-2.35 -10.2 -1.15 -11.05M2.25 -5.95l.46 -.95',stroke:'white','stroke-width':.94,'stroke-linecap':'round',fill:'none',opacity:.87},highlight);
+    return {defs,id,shape};
+  }
   function paint(ring) {
     const { frame, line, track, lamps, tip } = ring;
     const pct = Math.max(0, Math.min(1, 1 - parseFloat(line.style.strokeDashoffset) / 100));
-    const here = ring.at(pct);
+    const here = ring.wire.getPointAtLength(pct*ring.cordLength);
     track.style.strokeDashoffset = 100-pct*100;
     tip.setAttribute('transform','translate(' + here.x + ' ' + here.y + ')');
     for (const b of lamps) {
@@ -42,37 +72,69 @@
     // the very first and last minute are visible at the ends of the wire.
     const start = Math.max(0, Math.min(93,ring.width*.46) - line.getPointAtLength(0).x);
     const span = length - start - 12;
-    ring.at = u => line.getPointAtLength(start+u*span);
-    const count = Math.max(12,Math.min(96,Math.round(span / (ring.width < 440 ? 23 : 28))));
-    let path = '';
-    for (let i=0; i<=count*9; i++) {
-      const p = ring.at(i / (count*9));
-      path += (i ? 'L' : 'M') + p.x.toFixed(2) + ' ' + p.y.toFixed(2);
-    }
+    const count = Math.max(10,Math.min(64,Math.round(span / (ring.width < 440 ? 29 : 33))));
+    // Sample the rounded border once. Bend the cord between sockets and put
+    // a small loose loop in every fourth gap, away from the rounded corners.
+    const steps = 16, points = [];
+    for (let i=0; i<=count*steps; i++) points.push(line.getPointAtLength(start+span*i/(count*steps)));
+    let path='', first, last, distance=0;
+    const xy = (x,y) => x.toFixed(2)+' '+y.toFixed(2);
+    const anchors=[];
+    points.forEach((p,i)=>{
+      const left = points[i-1] || p, right = points[i+1] || p;
+      const angle = Math.atan2(right.y-left.y,right.x-left.x);
+      const dx = Math.cos(angle), dy = Math.sin(angle), t = i/steps;
+      const gap = Math.round(t), phase = t-gap;
+      let along=0, bend=1.35-1.25*Math.cos(2*Math.PI*phase)+.45*Math.sin(3.9*t);
+      if (gap%4===2 && gap<count && Math.abs(phase)<.25) {
+        const a = points[gap*steps-4], b = points[gap*steps+4];
+        const turn = 4*Math.PI*(phase+.25);
+        if (a.x === b.x || a.y === b.y) {
+          along = 5.2*Math.sin(turn);
+          bend -= 3*(1-Math.cos(turn));
+        }
+      }
+      const x = p.x + dx*along - dy*bend, y = p.y + dy*along + dx*bend;
+      if (last) {
+        distance += Math.hypot(x-last.x,y-last.y);
+        path += 'Q'+xy(last.x,last.y)+' '+xy((x+last.x)/2,(y+last.y)/2);
+      } else {
+        first = {x,y};
+        path = 'M'+xy(x,y);
+      }
+      last = {x,y};
+      if (i%steps===steps/2) anchors.push({x,y,angle,distance});
+    });
+    path += 'L'+xy(last.x,last.y);
+    // Close the circuit under the badge without counting the hidden section as lesson time.
+    svg('path',{class:'light-lead',d:'M'+xy(last.x,last.y)+'Q1 1 16 1T'+xy(first.x,first.y)},lights);
     wire.setAttribute('d',path);
     track.setAttribute('d',path);
-    for (let i=0; i<count; i++) {
-      const u = (i+.5) / count;
-      const p = ring.at(u), q = ring.at(u+1/span);
-      const rotation = Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI + (i%2 ? 10 : -10);
+    ring.cordLength = wire.getTotalLength();
+    anchors.forEach((p,i)=>{
+      const rotation = p.angle*180/Math.PI + 16*Math.sin(i*2.35) + 6*Math.cos(i*.86);
       const el = svg('g',{transform:'translate('+p.x+' '+p.y+') rotate('+rotation+')'},lights);
-      const color = colors[i % colors.length];
-      svg('path',{d:'M-1.6 .8h3.2v-3.1h-3.2Z',fill:'#173e43'},el);
-      svg('circle',{cy:-4,r:8.6,fill:color,opacity:.18,class:'halo'},el);
-      svg('circle',{cy:-4,r:5.7,fill:color,opacity:.32,class:'halo'},el);
-      svg('ellipse',{cy:-4,rx:2.9,ry:3.85,fill:color,stroke:'#fffae5','stroke-width':.67,class:'glass'},el);
-      svg('ellipse',{cx:-.72,cy:-4.8,rx:1.04,ry:1.68,fill:'#fffbdc',class:'shine'},el);
-      ring.lamps.push({u,el});
-    }
-    const tip = svg('g',{},lights);
+      const k = i % colors.length;
+      svg('path',{d:ring.shape,fill:'url(#'+ring.id+'glass'+k+')',stroke:colors[k],'stroke-width':.55,class:'glass'},el);
+      svg('use',{href:'#'+ring.id+'on'+k,class:'halo'},el);
+      svg('use',{href:'#'+ring.id+'socket'},el);
+      svg('use',{href:'#'+ring.id+'reflection',transform:'rotate('+(-rotation)+' 0 -7.7)'},el);
+      ring.lamps.push({u:p.distance/distance,el});
+    });
+    const tip = svg('g',{class:'light-tip'},lights);
     ring.tip = tip;
-    const star = svg('g',{class:'light-tip'},tip);
-    svg('circle',{r:9,fill:'#ffb828',opacity:.24},star);
-    svg('path',{d:'M0-8 2-2 7.5 0 2 2 0 8-2 2-7.5 0-2-2Z',fill:'#fff7bb',stroke:'#e79416','stroke-width':1.26},star);
+    svg('circle',{r:8,fill:'url(#'+ring.id+'glow1)'},tip);
+    svg('circle',{r:2.1,fill:'#fff8ca',stroke:'#ffa834','stroke-width':.8},tip);
     paint(ring);
   }
   const sizes = win.ResizeObserver && new win.ResizeObserver(list => {
-    for (const entry of list) layout(entry.target);
+    for (const entry of list) {
+      const ring = nodes.get(entry.target);
+      if (!ring) continue;
+      // A card expands over multiple frames. Refit the string once it has settled.
+      clearTimeout(ring.pending);
+      ring.pending = setTimeout(()=>layout(entry.target),80);
+    }
   });
   function add(frame) {
     if (nodes.has(frame)) return;
@@ -81,7 +143,7 @@
     const wire = svg('path',{class:'light-wire'},frame);
     frame.insertBefore(wire,line);
     const track = svg('path',{class:'light-progress', pathLength:100},frame);
-    nodes.set(frame,{frame,line,wire,track,lights:svg('g',{class:'light-bulbs'},frame)});
+    nodes.set(frame,{frame,line,wire,track,...makeGlass(frame),lights:svg('g',{class:'light-bulbs'},frame)});
     if (sizes) sizes.observe(frame);
     layout(frame);
   }
@@ -89,7 +151,8 @@
     const ring = nodes.get(frame);
     if (!ring) return;
     if (sizes) sizes.unobserve(frame);
-    ring.wire.remove(); ring.track.remove(); ring.lights.remove(); frame.classList.remove('lit');
+    clearTimeout(ring.pending);
+    ring.wire.remove(); ring.track.remove(); ring.lights.remove(); ring.defs.remove(); frame.classList.remove('lit');
     nodes.delete(frame);
   }
   function refresh() {
