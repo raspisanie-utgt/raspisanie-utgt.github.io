@@ -1,0 +1,197 @@
+/* Единая высота и ось кнопок, включая время и индикатор сети на телефоне. */
+.top { --control-size:44px; }
+.top .chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.top .chips > button {
+  margin:0; min-height:var(--control-size); max-width:100%; overflow-wrap:anywhere;
+}
+.top .chips .my-group-star, .top .chips .theme-btn {
+  flex:none; width:var(--control-size); min-width:var(--control-size);
+  justify-content:center; padding:0; gap:0;
+}
+.top .chips .theme-btn svg { width:18px; height:18px; }
+/* Подсказка при переключении темы не раздвигает ряд. */
+.top #themeBtn { position:relative; }
+.top #themeBtn .lbl {
+  position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%);
+  pointer-events:none; z-index:5; border-radius:8px; background:var(--card); color:var(--text);
+  transition:none;
+}
+.top #themeBtn.show .lbl { max-width:none; padding:4px 8px; border:1px solid var(--line); }
+@media (max-width:1023px) {
+  .top { position:relative; }
+  .top .chips { padding-bottom:6px; }
+  .top .clock-row { min-height:var(--control-size); }
+  .top .clock span { line-height:1.15; }
+  .top #themeBtn { position:static; transform:none; }
+  .top #themeBtn .lbl { top:calc(var(--control-size) + 6px); left:auto; right:0; transform:none; }
+  .top #themeBtn.show .lbl { padding:1px 6px; font-size:12px; line-height:1.2; }
+}
+@media (max-width:389px) {
+  .top { --control-size:40px; }
+  .top .chips { gap:4px; }
+  .top .chips #groupBtn { min-width:0; padding:4px 7px; gap:4px; font-size:16px; }
+  .top .chips .my-group-back { flex-basis:100%; }
+}
+@media (max-width:355px) {
+  .top { --control-size:36px; column-gap:5px; }
+  .top .clock-row { gap:3px; }
+  .top .clock span { font-size:23px; }
+  .top .chips { gap:3px; }
+}
+@media (max-width:314px) {
+  .top .chips { max-width:144px; display:grid; grid-template-columns:minmax(0, 1fr) var(--control-size); justify-items:center; }
+  .top .chips .my-group-back { grid-column:1 / -1; }
+  .top #themeBtn.show .lbl { max-width:76px; white-space:normal; }
+  .top .clock span { font-size:21px; }
+  .top .eyebrow { grid-column:1 / -1; }
+  .top .clock { grid-row:1; }
+}
+
+/* One static sky above the timetable. The whole effect scrolls away with the heading. */
+@media (forced-colors:none) {
+  .polar-night .top, .polar-night .desk-bar, .polar-night .desk-bar-in { position:relative; }
+  .polar-night:not(.desk) body::before, .polar-night.desk .desk-bar::before {
+    content:""; position:absolute; inset:0 0 auto; height:158px; pointer-events:none;
+    --sky:#d7e6ff; --base:var(--bg); --star:#fff; --sky-alpha:.68;
+    opacity:var(--sky-alpha);
+    background:
+      linear-gradient(transparent, var(--base) 98%),
+      radial-gradient(1.7px at 5% 7%,var(--star),transparent),
+      radial-gradient(1.1px at 22% 12%,var(--star),transparent),
+      radial-gradient(1.5px at 34% 4%,var(--star),transparent),
+      radial-gradient(1.8px at 43% 46%,var(--star),transparent),
+      radial-gradient(2.1px at 64% 11%,var(--star),transparent),
+      radial-gradient(1.4px at 89% 6%,var(--star),transparent),
+      radial-gradient(1.5px at 92% 52%,var(--star),transparent),
+      radial-gradient(1.2px at 70% 41%,var(--star),transparent),
+      radial-gradient(1.4px at 83% 45%,var(--star),transparent),
+      radial-gradient(ellipse 42% 100% at 98% 5%,#3563a234 12%,transparent 87%),
+      radial-gradient(ellipse 63% 65% at 42% -20%,transparent 38%,#0087b62b 56%,#07b2bf45 64%,#24e0b56e 79%,#5ae9cc73 82%,#2db6c33b 84%,transparent 95%),
+      radial-gradient(ellipse 45% 50% at 79% -35%,transparent 30%,#74ffe95c 63%,#82f6c56a 83%,#2398ff4b 89%,transparent 98%),
+      radial-gradient(ellipse 65% 90% at -2% -51%,transparent 33%,#654de668 64%,#9382fc56 86%,transparent 96%),
+      radial-gradient(ellipse 43% 55% at 96% 35%,#9669da50,transparent),
+      linear-gradient(170deg,var(--sky) 2%,var(--base) 90%);
+  }
+  .polar-night[data-theme="dark"]:not(.desk) body::before {
+    --sky:#092255; --sky-alpha:1;
+  }
+  @media (prefers-color-scheme:dark) {
+    .polar-night:not([data-theme="light"]):not(.desk) body::before {
+      --sky:#092255; --sky-alpha:1;
+    }
+  }
+  .polar-night:not(.desk) .clock .net-btn:not(.off) { color:var(--text); }
+  .polar-night:not(.desk) .eyebrow { color:var(--text); opacity:.82; }
+  .polar-night.desk .desk-bar { background:#173265; }
+  .polar-night.desk .desk-bar::before {
+    height:100%; --sky:#142563; --base:#173265; --sky-alpha:.78;
+  }
+}
+
+.appearance-dialog {
+  box-sizing: border-box;
+  width: min(400px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+}
+.appearance-dialog::backdrop { background: rgb(0 0 0 / .48); }
+.appearance-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.appearance-head h2 { margin: 0; font-size: 20px; }
+.appearance-close {
+  width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--text); cursor: pointer;
+}
+.appearance-dialog label { display: block; margin-top: 12px; font-weight: 600; }
+.appearance-dialog label[hidden] { display: none; }
+.appearance-dialog label[for="appearanceRange"] { display: inline-block; }
+.appearance-dialog output { margin-inline-start: 4px; }
+.appearance-dialog select, .appearance-dialog input[type="range"] { display: block; width: 100%; margin-top: 4px; }
+.appearance-dialog select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.appearance-dialog input { accent-color: var(--accent); }
+.appearance-dialog .appearance-check { display: flex; align-items: baseline; gap: 8px; font-weight: normal; }
+.appearance-dialog p { font-size: 13px; margin: 12px 0 0; color: var(--muted); }
+.appearance-dialog a { color: var(--accent); }
+.appearance-layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 12; }
+
+.lesson.now::before, .lesson.next::before { z-index: 4; }
+/* The horizontal desktop scroller otherwise clips the snow above the date buttons. */
+.desk .desk-bar .tabs { padding-block: 5px; margin-block: -5px; }
+
+.appearance-button:disabled { opacity:.55; cursor:progress; }
+.appearance-button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.appearance-dialog .appearance-check[hidden] { display:none; }
+.appearance-dialog .appearance-check input { flex-shrink:0; }
+.appearance-dialog .force-refresh { max-width:100%; overflow-wrap:anywhere; }
+.appearance-dialog select { min-width:0; }
+#clearSnow, .storm-close {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;
+  font:inherit; border-radius:999px; padding:0 12px; min-height:34px;
+  color:inherit; border:1px solid #ffffff24; background:#ffffff0b;
+}
+#whiteout button:focus-visible {
+  outline:3px solid #f59d31; outline-offset:2px;
+}
+#snowHint { margin:6px 0 0; line-height:1.35; }
+/* Retain the real SVG progress line, including its minute-accurate stroke length. */
+.lesson .timer.lit { z-index:3; overflow:visible; }
+.lesson.now:has(.timer.lit) { margin-bottom:8px; }
+.lesson .timer.lit rect { opacity:0; }
+.lesson .timer .light-progress { fill:none; stroke:#e9a845; stroke-width:1.65px; stroke-dasharray:100; }
+.lesson .timer .light-wire { fill:none; stroke:#254b4d; stroke-width:1.5px; }
+.lesson .timer .light-bulbs .off .halo, .lesson .timer .light-bulbs .off .shine { display:none; }
+.lesson .timer .light-bulbs .off .glass { fill:#506879; stroke:#91a9b5; stroke-width:1; }
+.lesson .timer .light-tip { transform-box:fill-box; transform-origin:center; }
+html:has(#whiteout[open]) { overflow:hidden; }
+html:has(#whiteout[open]) .appearance-layer { visibility:hidden; }
+/* Native focus and Esc handling, but keep the actual timetable in view. */
+#whiteout {
+  position:fixed; inset:0; padding:0; margin:0; max-width:none; max-height:none;
+  width:100%; height:100%; height:100dvh; border:0; background:transparent;
+  color:#fff; user-select:none; -webkit-user-select:none; overflow:hidden; overscroll-behavior:contain;
+}
+#whiteout[open], #whiteout[open]::backdrop { animation:none; transform:none; }
+#whiteout::backdrop { background:transparent; }
+#whiteout.fast-scale canvas { image-rendering:pixelated; }
+#whiteout canvas { display:block; position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+#whiteout canvas:active { cursor:grabbing; }
+#whiteout canvas + canvas { pointer-events:none; }
+#whiteout .storm-close {
+  position:absolute; right:max(env(safe-area-inset-right),12px); top:max(env(safe-area-inset-top),12px);
+  width:44px; height:44px; font-size:18px; background:#142c4ae0; border-color:#eff8ff70;
+}
+.storm-actions {
+  position:absolute; bottom:max(22px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:7px; pointer-events:none;
+}
+#clearSnow {
+  pointer-events:auto; background:#102e53; color:#fff; border:1px solid #ffffff80;
+  box-shadow:0 4px 16px #0e2b5033; font-weight:650; font-size:16px; padding:0 22px;
+  min-height:48px; gap:9px;
+}
+#clearSnow:hover, #whiteout .storm-close:hover { background:#21497a; }
+#clearSnow:active { transform:translateY(1px); }
+#stormHint {
+  margin:0; white-space:nowrap; font-size:12px; font-weight:500;
+  color:#183250; background:#edf7fff0; padding:3px 11px; border-radius:12px;
+}
+#whiteout.wiping #stormHint { visibility:hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  #whiteout.departing { opacity:0; transition:opacity .32s ease-out; }
+  #stormHint { transition:opacity .2s; }
+  #whiteout.wiping #stormHint { opacity:0; }
+}
+@media (max-height:430px) {
+  .storm-actions { bottom:max(10px,env(safe-area-inset-bottom)); flex-direction:row; }
+  #clearSnow { min-height:44px; font-size:15px; }
+}
+@media (max-height:430px) and (max-width:390px) { #stormHint { display:none; } }
+@media (forced-colors:active) {
+  #whiteout canvas, #stormHint, .timer .light-bulbs, .timer .light-wire, .timer .light-progress { display:none; }
+  #whiteout .storm-close, #clearSnow { background:ButtonFace; color:ButtonText; border:1px solid ButtonText; }
+  .lesson .timer.lit rect { opacity:1; }
+}

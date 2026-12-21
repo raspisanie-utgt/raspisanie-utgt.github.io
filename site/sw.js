@@ -18,7 +18,7 @@ function oldVersions(keys) {
 var CORE = ["data/bells.json", "status.json", "data/calendar.json", "data/teachers.json", "data/info.json", "data/rooms.json"];
 var OPTIONAL = ["data/news.json", "manifest.webmanifest", "icons/icon-192.png"];
 
-function keyOf(u) { var x = new URL(u, location.href); return x.searchParams.has("v") ? x.href : x.origin + x.pathname; }
+function keyOf(u) { var x = new URL(u, ROOT); return x.searchParams.has("v") ? x.href : x.origin + x.pathname; }
 
 // Даже с HTTP 200 вместо расписания иногда приходит HTML или оборванный JSON.
 // Проверяем ответ до замены сохранённого файла, в том числе при фоновой загрузке.

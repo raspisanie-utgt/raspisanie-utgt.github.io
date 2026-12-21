@@ -127,7 +127,13 @@
       loadJSON("data/calendar.json").catch(function () { return {}; }),
       loadJSON("data/teachers.json").catch(function () { return { by_short: {} }; }),
       loadJSON("data/info.json").catch(function () { return null; }),
-      loadJSON("data/rooms.json").catch(function () { return {}; })
+      loadJSON("data/rooms.json").then(function (directory) {
+        directory.rooms = directory.rooms || {};
+        (directory.other_rooms || []).forEach(function (number) {
+          if (!directory.rooms[number]) directory.rooms[number] = "этаж уточняется";
+        });
+        return directory;
+      }).catch(function () { return {}; })
     ]).then(function (r) {
       // открытая вкладка живёт неделями: новый семестр, перезалитый PDF, поправленная нумерация недель —
       // файлы групп берём заново, если поменялся список групп или наступил новый день
@@ -1977,6 +1983,11 @@
   }
 
   function openPicker() {
+    // При первом открытии ссылки на игру список групп может прийти уже во время партии.
+    if (document.documentElement.classList.contains("snake-on")) {
+      document.addEventListener("snakeclose", openPicker, { once: true });
+      return;
+    }
     if (!state.data) return;
     state.pickWho = state.teacher ? "teacher" : "group";
     drawPicker();
@@ -2213,15 +2224,35 @@
   });
 
   // Пасхалка — змейка: W A S D подряд на клавиатуре или 5 быстрых нажатий на плашку «Неофициальный сайт».
-  // Сама игра в snake.js и грузится только в этот момент — обычной загрузке сайта не мешает.
-  function openSnake() {
-    if (window.Snake) { window.Snake.open(); return; }
+  // По прямой ссылке ?game=snake ждём первого хода. Обычный вход в расписание не загружает игру.
+  function openSnake(ready) {
+    if (window.Snake) { window.Snake.open(ready); return; }
+    if ($("snakeScript")) return;
     var sc = document.createElement("script");
+    var early = navigator.serviceWorker && !navigator.serviceWorker.controller;
+    sc.id = "snakeScript";
     sc.src = "snake.js?v=" + SNAKE_V;
-    sc.onload = function () { window.Snake.open(); };
+    // При первом заходе по ссылке игра успевает загрузиться до установки офлайн-кэша.
+    // После активации передаём уже загруженный файл из кэша браузера в кэш сайта.
+    function saveGame() { fetch(sc.src, { cache: "force-cache" }).catch(function () {}); }
+    sc.onload = function () {
+      window.Snake.open(ready);
+      if (!early) return;
+      if (navigator.serviceWorker.controller) saveGame();
+      else navigator.serviceWorker.addEventListener("controllerchange", saveGame, { once: true });
+    };
+    sc.onerror = function () { sc.remove(); };
     document.head.appendChild(sc);
   }
   (function () {
+    if (params.get("game") === "snake") {
+      document.addEventListener("snakeclose", function () {
+        params.delete("game");
+        var q = params.toString();
+        history.replaceState(history.state, "", location.pathname + (q ? "?" + q : "") + location.hash);
+      }, { once: true });
+      openSnake(true);
+    }
     var typed = "";
     document.addEventListener("keydown", function (e) {
       if (e.target.closest && e.target.closest("input, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;

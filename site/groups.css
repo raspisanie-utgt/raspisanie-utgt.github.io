@@ -346,26 +346,6 @@ html.theme-anim .tabs button, html.theme-anim .news, html.theme-anim .base, html
 .base li.open .det { grid-template-rows: 1fr; opacity: 1; margin-top: 4px; }
 .base li.gone .det { text-decoration: none; }
 
-/* Пасхалка-змейка */
-.snake {
-  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
-  background: var(--bg); touch-action: none; animation: fade .3s var(--ease-io) both;
-}
-.snake[hidden] { display: none; }
-html.snake-on { overflow: hidden; }
-.snake-box { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.snake-top { width: 100%; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
-.snake-close { border: 0; background: none; color: var(--muted); font-size: 20px; padding: 6px; cursor: pointer; }
-.snake canvas { border-radius: 12px; border: 2px solid var(--accent); box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
-.snake-hint { margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
-.snake-win {
-  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
-  background: var(--accent); color: var(--on-accent, #fff); font-weight: 800; letter-spacing: -.04em;
-  font-size: min(62vw, 62vh); line-height: 1; animation: win-in .9s var(--ease) both;
-}
-.snake-win[hidden] { display: none; }
-@keyframes win-in { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
-
 /* точка на «Завтра»: на завтра вышли замены — как уведомление у значка приложения, чуть за краем */
 .tabs button { position: relative; }
 .tab-dot {
