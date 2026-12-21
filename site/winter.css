@@ -30,7 +30,6 @@
   .top { --control-size:40px; }
   .top .chips { gap:4px; }
   .top .chips #groupBtn { min-width:0; padding:4px 7px; gap:4px; font-size:16px; }
-  .top .chips .my-group-back { flex-basis:100%; }
 }
 @media (max-width:355px) {
   .top { --control-size:36px; column-gap:5px; }
@@ -40,7 +39,6 @@
 }
 @media (max-width:314px) {
   .top .chips { max-width:144px; display:grid; grid-template-columns:minmax(0, 1fr) var(--control-size); justify-items:center; }
-  .top .chips .my-group-back { grid-column:1 / -1; }
   .top #themeBtn.show .lbl { max-width:76px; white-space:normal; }
   .top .clock span { font-size:21px; }
   .top .eyebrow { grid-column:1 / -1; }

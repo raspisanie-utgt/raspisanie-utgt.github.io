@@ -25,6 +25,15 @@
 .desk .desk-bar .chips { flex-wrap: wrap; max-width: 310px; }
 .desk .desk-bar .group-chip { background: rgba(255, 255, 255, .18); color: #fff; border-color: transparent; font-size: 20px; }
 .desk .desk-bar .my-group-back { font-size: 14px; }
+.desk .desk-bar .top:has(.favorite-groups:not([hidden])) .chips { grid-row: 1; justify-content: center; }
+.desk .desk-bar .favorite-groups { grid-column: 3; grid-row: 2; justify-self: stretch; margin: 0; }
+.desk .desk-bar .favorite-groups:not(.paired) { justify-self: center; }
+.desk .desk-bar .favorite-groups.paired { background: rgb(255 255 255 / .13); border-color: rgb(255 255 255 / .22); }
+.desk .desk-bar .favorite-groups.paired button { min-height: 34px; padding: 4px; font-size: 15px; color: white; background: transparent; }
+.desk .desk-bar .favorite-groups.paired button:hover { background: rgb(255 255 255 / .14); }
+.desk .desk-bar .favorite-groups.paired button[aria-pressed="true"] { color: var(--bar1); background: white; }
+.desk .desk-bar #compareGroups span { display: none; }
+.desk .desk-bar .favorite-groups button:focus-visible { outline-color: white; }
 .desk .desk-bar .theme-btn { background: rgba(255, 255, 255, .12); color: #fff; border-color: transparent; }
 .desk .desk-bar .group-chip:hover, .desk .desk-bar .theme-btn:hover { background: rgba(255, 255, 255, .28); }
 /* полоса дней — справа сверху, «до каникул» с полоской — под ней */

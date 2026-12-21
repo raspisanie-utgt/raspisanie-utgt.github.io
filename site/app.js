@@ -8,6 +8,7 @@
   var A = window.Agenda, C = window.Calendar;
   var STORE_KEY = "utgt-group", WHO_KEY = "utgt-who", TEACHER_KEY = "utgt-teacher", LANG_KEY = "utgt-lang", YEAR_KEY = "utgt-group-year";
   var HOME_KEY = "utgt-home-group", HOME_YEAR_KEY = "utgt-home-group-year";
+  var SECOND_KEY = "utgt-second-group";
   var state = { weekOpen: {}, infoOpen: null, offset: 0, data: null, zamena: {}, group: null, teacher: null, schedules: {}, open: {}, pickWho: "group" };
   var params = new URLSearchParams(location.search);
   var roomSurvey = window.UTGTRoomSurvey ? window.UTGTRoomSurvey.mount(window, document) : { select: function () {}, update: function () {} };
@@ -294,6 +295,7 @@
   function outdated(token) { return token !== render.token; }
   function render(animate) {
     drawMyGroup();
+    if ($("groupCompare").open && !$("compareBody").hasAttribute("aria-busy")) drawComparison(compareDate, true);
     var now = A.moscowNow(), token = render.token = (render.token || 0) + 1;
     setClock(now.time);
     state.animNext = animate ? (animate === "next" || animate === "prev" ? animate : true) : false;
@@ -460,9 +462,10 @@
   }
 
   // Расписание дня с учётом праздников, каникул и практики из учебного графика группы
-  function build(date, schedule, z) {
+  function build(date, schedule, z, group) {
+    group = group || state.group;
     // каникулы и практика (только строки замен), конец семестра — в A.groupDay (так же считает бот домашки)
-    var ag = A.groupDay(date, schedule, state.data.bells, z, C.dayOff(date, state.data.calendar, state.group), state.data.validTo);
+    var ag = A.groupDay(date, schedule, state.data.bells, z, C.dayOff(date, state.data.calendar, group), state.data.validTo);
     // в распоряжении о замене преподаватель не указан — подставляем того, кто ведёт этот предмет у группы
     ag.items.forEach(function (it) {
       if (it.changed && !it.teacher && it.subject !== A.CANCEL && window.Teachers) {
@@ -470,7 +473,7 @@
         it.guessed = !!it.teacher;
       }
       // «Разговоры о важном» ведёт куратор группы (data/info.json)
-      var cur = ((state.data.info || {}).curators || {})[state.group];
+      var cur = ((state.data.info || {}).curators || {})[group];
       if (/Разговоры о важном/i.test(it.subject) && !it.teacher && cur) { it.teacher = cur; it.curator = true; }
     });
     // иностранный язык: только своя подгруппа (если язык выбран)
@@ -1638,14 +1641,17 @@
   // ---------- выбор группы ----------
 
   function drawPicker() {
-    var home = homeGroup();
+    var home = homeGroup(), second = secondGroup(), adding = state.addingFavorite;
     var byCourse = {};
     state.data.groups.forEach(function (g) { (byCourse[g.course] = byCourse[g.course] || []).push(g); });
     $("courses").innerHTML = Object.keys(byCourse).sort().map(function (k, i) {
       return '<section class="course" style="--i:' + i + '"><h3>' + k + " курс</h3><div class=\"grid\">" +
         byCourse[k].map(function (g) {
+          var mark = g.group === home ? ", моя группа" : g.group === second ? ", вторая группа" : "";
           return '<button type="button" data-group="' + esc(g.group) + '" aria-current="' +
-            (g.group === state.group) + '"' + (g.group === home ? ' aria-label="' + esc(g.group) + ', моя группа"' : '') + '>' + esc(g.group) + (g.group === home ? ' <span aria-hidden="true">★</span>' : '') + "</button>";
+            (g.group === state.group) + '"' + (mark ? ' aria-label="' + esc(g.group + mark) + '"' : '') +
+            (adding && g.group === home ? " disabled" : "") + ">" + esc(g.group) +
+            (mark ? ' <span aria-hidden="true">★</span>' : '') + "</button>";
         }).join("") + "</div></section>";
     }).join("");
     var teachers = state.teacherList || [];
@@ -1665,7 +1671,13 @@
     // при переключении «Я студент / Я преподаватель» список мягко появляется
     ["courses", "teacherList"].forEach(function (id) { $(id).classList.toggle("appear", !!drawPicker.animate); });
     drawPicker.animate = false;
-    $("pickerTitle").textContent = who === "group" ? "Выберите группу" : "Выберите себя";
+    $("pickerTitle").textContent = who === "teacher" ? "Выберите себя" : adding ? "Вторая группа" : "Выберите группу";
+    $("favoriteTools").hidden = who !== "group" || !home;
+    $("favoriteHint").hidden = who !== "group" || (!!home && !adding);
+    $("favoriteHint").textContent = adding ? "Выберите группу для быстрого переключения и сравнения." :
+      "Нажмите ☆ рядом с названием группы, чтобы сохранить её на этом устройстве.";
+    $("favoriteNote").textContent = home ? "★ " + home + " · основная" : "";
+    $("editFavorites").textContent = second ? "Сделать " + second + " основной" : adding ? "Отмена" : "+ Вторая группа";
     $("pickerClose").hidden = !state.group && !state.teacher;
   }
 
@@ -1767,6 +1779,7 @@
       return;
     }
     if (!state.data) return;
+    state.addingFavorite = false;
     state.pickWho = state.teacher ? "teacher" : "group";
     drawPicker();
     var d = $("picker");
@@ -1793,36 +1806,165 @@
     var name = state.homeGroup !== undefined ? state.homeGroup : store(HOME_KEY);
     return name && (!state.data || groupInfo(name)) ? name : null;
   }
-  function saveHomeGroup(name) {
+  function secondGroup() {
+    var name = state.secondGroup !== undefined ? state.secondGroup : store(SECOND_KEY);
+    return name && name !== homeGroup() && state.data && groupInfo(name) ? name : null;
+  }
+  function saveHomeGroup(name, second) {
     state.homeGroup = name;
+    state.secondGroup = second && second !== name ? second : null;
     store(HOME_KEY, name || "");
+    store(SECOND_KEY, state.secondGroup || "");
     store(HOME_YEAR_KEY, String(studyYearNow()));
   }
   function drawMyGroup() {
-    var home = homeGroup(), mine = !!home && home === state.group && !state.teacher;
+    var home = homeGroup(), second = secondGroup(), current = state.group;
+    var mine = !!current && (home === current || second === current);
     var star = $("myGroupStar"), back = $("myGroupBack");
     star.hidden = !state.group || !!state.teacher;
     star.textContent = mine ? "★" : "☆";
     star.setAttribute("aria-pressed", String(mine));
-    var label = mine ? "Моя группа " + home + ": убрать звёздочку" : "Сделать " + (state.group || "группу") + " моей группой";
+    var label = mine ? "Убрать " + current + " из избранного" : "Добавить " + (current || "группу") + " в избранное";
     star.setAttribute("aria-label", label);
     star.title = label;
-    back.hidden = !home || mine;
+    var bar = $("favoriteGroups");
+    bar.hidden = !home || (!second && mine);
+    bar.classList.toggle("paired", !!second);
+    $("secondGroup").hidden = $("compareGroups").hidden = !second;
     back.setAttribute("aria-label", home ? "Моя группа " + home : "Моя группа");
-    back.innerHTML = home ? '★ Моя группа <span class="my-group-number">' + esc(home) + '</span>' : "";
+    back.textContent = home ? (second ? home : "★ Моя группа " + home) : "";
+    back.setAttribute("aria-pressed", String(current === home));
+    $("secondGroup").textContent = second || "Вторая группа";
+    $("secondGroup").setAttribute("aria-pressed", String(current === second));
   }
   $("myGroupStar").addEventListener("click", function () {
     if (!state.group || state.teacher) return;
-    saveHomeGroup(homeGroup() === state.group ? null : state.group);
+    var home = homeGroup(), second = secondGroup();
+    if (home === state.group) saveHomeGroup(second);
+    else if (second === state.group) saveHomeGroup(home);
+    else if (!second) saveHomeGroup(state.group, home);
+    else {
+      $("replaceTitle").textContent = "Добавить " + state.group + " в избранное";
+      $("replaceFirst").textContent = home;
+      $("replaceSecond").textContent = second;
+      $("replaceFavorite").showModal();
+      return;
+    }
     drawMyGroup();
+  });
+  $("replaceFirst").addEventListener("click", function () {
+    saveHomeGroup(state.group, secondGroup());
+    $("replaceFavorite").close();
+    drawMyGroup();
+  });
+  $("replaceSecond").addEventListener("click", function () {
+    saveHomeGroup(homeGroup(), state.group);
+    $("replaceFavorite").close();
+    drawMyGroup();
+  });
+  $("editFavorites").addEventListener("click", function () {
+    var second = secondGroup();
+    if (second) {
+      saveHomeGroup(second, homeGroup());
+      drawMyGroup();
+    } else state.addingFavorite = !state.addingFavorite;
+    drawPicker();
   });
   $("myGroupBack").addEventListener("click", function () {
     var home = homeGroup();
-    if (home) setGroup(home);
+    if (home && home !== state.group) setGroup(home);
+  });
+  $("secondGroup").addEventListener("click", function () {
+    var second = secondGroup();
+    if (second && second !== state.group) setGroup(second);
+  });
+
+  // Две группы на один день. Время начала выравнивает колонки даже при отменах и окнах.
+  function compareLesson(it, cancelled) {
+    var title = nice(it.subject) + (it.event && it.event.name ? " · " + it.event.name : "");
+    var status = cancelled ? (it.moved ? "Перенос" : "Отмена") :
+      it.maybeCancel ? "Возможна отмена" : it.manual ? "Исправлено вручную" : it.changed ? "Замена" : "";
+    var room = it.roomUnspecified ? A.roomNotice(it) : String(it.room || "").split(" / ").map(roomLabel).join(" / ");
+    var current = !cancelled && it.state === "now";
+    return '<div class="compare-lesson ' + subjColor(it.subject) + (current ? ' current' : '') + (cancelled ? ' cancelled-item' : '') + '">' +
+      '<time>' + (current ? 'Сейчас · ' : '') + esc(it.startText) + '–' + esc(it.endText) + '</time>' +
+      (status ? '<em>' + status + '</em>' : '') + '<strong>' + esc(title) + '</strong>' +
+      (!cancelled && it.teacher ? '<small>' + esc(shortTeacher(it.teacher)) + '</small>' : '') +
+      (!cancelled && room ? '<span>' + esc(room) + '</span>' : '') + '</div>';
+  }
+  function compareHTML(groups, schedules, date, order) {
+    var rows = {}, notes = [], now = A.moscowNow();
+    var headers = groups.map(function (name, col) {
+      if (!schedules[col]) return "Расписание не загрузилось";
+      var z = zamenaForGroup(order, name);
+      var ag = build(date, schedules[col], z, name);
+      if (date === now.date) A.markNow(ag, now.minutes);
+      var doubtful = z && !z.load_failed && !z.po_raspisaniyu && (!z.ocr_ok || z.ocr_uncertain || z.retained_previous || z.manual_outdated);
+      if (doubtful || (ag.manual_conflicts && ag.manual_conflicts.length)) notes.push(name);
+      function put(it, cancelled) {
+        var key = it.startText;
+        if (!rows[key]) rows[key] = ["", ""];
+        rows[key][col] += compareLesson(it, cancelled);
+      }
+      ag.items.forEach(function (it) { put(it, false); });
+      ag.cancelled.forEach(function (it) { put(it, true); });
+      if (ag.expired) return "Новое расписание ещё не опубликовано";
+      if (!ag.items.length) return ag.off ? ag.off.reason : ag.weekday === 7 ? "Выходной" : "Занятий нет";
+      return pairsMeta(ag, date, now);
+    });
+    var warning = order && order.load_failed ? "Замены не загрузились. Показаны обычные пары." :
+      notes.length ? "Сверьте замены с распоряжением для " + notes.join(" и ") + "." :
+      staleHTML() || state.savedHit || !navigator.onLine ? "Данные могут быть устаревшими." : "";
+    if (!schedules[0] || !schedules[1]) warning = "Часть данных недоступна. " + warning;
+    return (warning ? '<p class="compare-warning" role="status">' + esc(warning) + '</p>' : '') +
+      '<div class="compare-meta"><span>' + esc(headers[0]) + '</span><span>' + esc(headers[1]) + '</span></div>' +
+      Object.keys(rows).sort().map(function (start) {
+        return '<div class="compare-row">' + rows[start].map(function (html, i) {
+          return '<div role="group" aria-label="' + esc(groups[i]) + '">' + (html || '<span aria-hidden="true">—</span>') + '</div>';
+        }).join("") + '</div>';
+      }).join("");
+  }
+  var compareDate, compareToken = 0;
+  function drawComparison(date, refresh) {
+    var dialog = $("groupCompare"), body = $("compareBody"), token = ++compareToken;
+    var groups = [homeGroup(), secondGroup()];
+    if (!groups[0] || !groups[1]) { dialog.close(); return; }
+    compareDate = date;
+    $("compareDate").textContent = A.humanDate(date);
+    $("compareFirst").textContent = groups[0];
+    $("compareSecond").textContent = groups[1];
+    if (!refresh) body.textContent = "Загружаем расписание…";
+    body.setAttribute("aria-busy", "true");
+    var schedules = groups.map(function (g) { return scheduleFor(g).catch(function () { return null; }); });
+    Promise.all([Promise.all(schedules), zamenaFor(date)]).then(function (r) {
+      if (token !== compareToken || !dialog.open) return;
+      body.innerHTML = compareHTML(groups, r[0], date, r[1]);
+      if (!refresh) body.scrollTop = 0;
+      body.removeAttribute("aria-busy");
+    }).catch(function () {
+      if (token !== compareToken) return;
+      body.textContent = "Не удалось показать расписания. Попробуйте ещё раз.";
+      body.removeAttribute("aria-busy");
+    });
+  }
+  $("compareGroups").addEventListener("click", function () {
+    $("groupCompare").showModal();
+    drawComparison(A.addDays(params.get("date") || A.moscowNow().date, state.offset === "week" ? 0 : state.offset));
+  });
+  $("comparePrev").addEventListener("click", function () { drawComparison(A.addDays(compareDate, -1)); });
+  $("compareNext").addEventListener("click", function () { drawComparison(A.addDays(compareDate, 1)); });
+  $("groupCompare").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    drawComparison(A.addDays(compareDate, e.key === "ArrowLeft" ? -1 : 1));
   });
   $("courses").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-group]");
-    if (!b) return;
+    if (!b || b.disabled) return;
+    if (state.addingFavorite) {
+      saveHomeGroup(homeGroup(), b.dataset.group);
+      state.addingFavorite = false;
+    }
     setGroup(b.dataset.group);
     $("picker").close();
   });
@@ -1836,6 +1978,7 @@
   document.querySelectorAll("#whoSeg button").forEach(function (b) {
     b.addEventListener("click", function () {
       if (state.pickWho === b.dataset.who) return;
+      state.addingFavorite = false;
       state.pickWho = b.dataset.who;
       drawPicker.animate = true;
       drawPicker();
@@ -2145,11 +2288,17 @@
       store(HOME_KEY, store(STORE_KEY) || "");
       store(HOME_YEAR_KEY, String(Math.max(was, y)));
     }
-    var home = store(HOME_KEY), homeYear = +store(HOME_YEAR_KEY) || y;
-    if (home && homeYear < y) {
-      store(HOME_KEY, A.promote(home, y - homeYear) || "");
+    var home = store(HOME_KEY), second = store(SECOND_KEY), homeYear = +store(HOME_YEAR_KEY) || y;
+    if (home || second) {
+      var selected = [home, second].map(function (name) {
+        return homeYear < y ? A.promote(name, y - homeYear) : name;
+      }).filter(function (name, i, all) {
+        return name && all.indexOf(name) === i && (!state.data || groupInfo(name));
+      });
+      store(HOME_KEY, selected[0] || "");
+      store(SECOND_KEY, selected[1] || "");
+      store(HOME_YEAR_KEY, String(Math.max(homeYear, y)));
     }
-    if (home) store(HOME_YEAR_KEY, String(Math.max(homeYear, y)));
   }
   promoteStored();
 
