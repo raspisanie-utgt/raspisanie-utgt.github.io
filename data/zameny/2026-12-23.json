@@ -1,0 +1,23 @@
+{
+ "date": "2026-12-23",
+ "source": "https://utgt-pgups.ru/index.php?option=com_content&view=article&id=58",
+ "fetched_at": "2026-12-22T16:45+03:00",
+ "first_seen": "2026-12-22T16:45+03:00",
+ "updated_at": null,
+ "prev_all_changes": null,
+ "images": [
+  {
+   "url": "https://utgt-pgups.ru/images/23-12-2026.png",
+   "file": "2026-12-23-1.png",
+   "sha1": "053053ed2042c155d788aca0c30e3abb4e9f5a2b"
+  }
+ ],
+ "title": "",
+ "po_raspisaniyu": false,
+ "ocr_ok": false,
+ "ocr_uncertain": true,
+ "ocr_group_doubt": false,
+ "week_doubt": false,
+ "groups_in_order": [],
+ "all_changes": {}
+}
