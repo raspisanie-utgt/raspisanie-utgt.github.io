@@ -19,5 +19,6 @@
  "ocr_group_doubt": false,
  "week_doubt": false,
  "groups_in_order": [],
- "all_changes": {}
+ "all_changes": {},
+ "ocr_retry_at": "2026-12-22T17:45+03:00"
 }
