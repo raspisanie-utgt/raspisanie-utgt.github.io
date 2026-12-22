@@ -8,6 +8,22 @@ const A = require("../site/agenda.js");
 const root = path.join(__dirname, "..");
 const schedule = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/data/groups/11a.json"), "utf8"));
 const bells = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/data/bells.json"), "utf8"));
+test("Проверенный день самоподготовки заменяет весь обычный день без выдуманного времени", () => {
+  const date = "2026-10-28";
+  const row = { lessons: [], time: null, subject: "День самоподготовки", room: "", uncertain: false };
+  const z = { ocr_ok: true, checked_by_hand: true, changes: [row] };
+  const base = A.build(date, schedule, bells, null);
+  assert.ok(base.items.length);
+  const ag = A.groupDay(date, schedule, bells, z, null);
+  assert.strictEqual(ag.items.length, 0);
+  assert.deepStrictEqual(ag.cancelled, []);
+  assert.ok(ag.changed);
+  assert.match(A.shortText(ag, z), /день самоподготовки/i);
+  for (const flags of [{ ocr_ok: false }, { checked_by_hand: false }, { ocr_uncertain: true },
+    { manual_outdated: true }, { changes: [{ ...row, uncertain: true }] }, { changes: [{ ...row, subject: "Самоподготовка?" }] }]) {
+    assert.deepStrictEqual(A.build(date, schedule, bells, { ...z, ...flags }).items, base.items);
+  }
+});
 const brief = (ag) => ag.items.map((i) => `${i.startText}-${i.endText} ${i.subject} ${i.room}${i.changed ? " *" : ""}`);
 
 test("№100, 41-С: одно начало в 12:00, обычное время доступно, окончание не выдумывается", () => {

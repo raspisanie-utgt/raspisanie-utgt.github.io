@@ -181,7 +181,10 @@
     var changes = (zamena && zamena.changes) || [];
     var orderRows = changes.filter(function (c) { return !c.event; });
     var only = orderRows.length === 1 && orderRows[0];
-    var selfStudy = only && only.subject === "День самоподготовки" && !only.uncertain &&
+    // Без ручной сверки принимаем только точное название, подтверждённое распознавателем.
+    var selfStudy = only && (zamena.checked_by_hand === undefined
+      ? only.subject === "День самоподготовки"
+      : !!zamena.checked_by_hand && /^день\s+самоподготовки$/i.test(only.subject)) && !only.uncertain &&
       Array.isArray(only.lessons) && !only.lessons.length && !only.time && !only.room &&
       zamena.ocr_ok === true && !zamena.ocr_uncertain && !zamena.load_failed && !zamena.retained_previous &&
       !zamena.week_doubt && !zamena.ocr_group_doubt && !zamena.manual_outdated && !zamena.po_raspisaniyu;
@@ -306,7 +309,7 @@
     cancelled = mergeCancelled(cancelled.filter(function (c) { return !byLesson[c.n]; }), bells, wd);
     var agenda = applyManualCorrections({ date: date, weekday: wd, week: week, items: items, cancelled: cancelled,
       changed: selfStudy || cancelled.length > 0 || items.some(function (i) { return i.changed || i.maybeCancel; }) },zamena,bells);
-    if (selfStudy) agenda.off = { kind: "selfStudy", reason: only.subject, until: date };
+    if (selfStudy) agenda.off = { kind: "selfStudy", reason: "День самоподготовки", until: date };
     return agenda;
   }
 

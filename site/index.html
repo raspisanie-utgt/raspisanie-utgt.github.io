@@ -68,7 +68,15 @@
           <button type="button" id="appearanceBtn" class="theme-btn appearance-button" aria-label="Оформление" title="Оформление" aria-haspopup="dialog" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><g stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/><path transform="rotate(60 12 12)" d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/><path transform="rotate(120 12 12)" d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/></g></svg>
           </button>
-          <button type="button" id="myGroupBack" class="group-chip my-group-back" aria-label="Моя группа" hidden></button>
+        </div>
+        <div class="favorite-groups" id="favoriteGroups" role="group" aria-label="Избранные группы" hidden>
+          <button type="button" id="myGroupBack" class="group-chip my-group-back"></button>
+          <button type="button" id="secondGroup" hidden>Вторая группа</button>
+          <button type="button" id="compareGroups" aria-label="Обе группы рядом" aria-haspopup="dialog" hidden>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M8 2v12M2 6h12"/>
+            </svg>Обе<span> группы</span>
+          </button>
         </div>
         <p class="eyebrow">УТЖТ <span id="week"></span></p>
         <p class="specialty" id="specialty"></p>
@@ -94,16 +102,21 @@
     <div id="dayView">
     <!-- подписи столбцов «Сегодня · 3 пары · до 14:20» — только на компьютере (desktop.css) -->
     <h2 class="col-head" id="dayHead"><span id="dayHeadT"></span><small id="dayHeadM"></small></h2>
-    <details id="base" class="base" hidden>
-      <summary id="baseTitle"></summary>
-      <ul id="baseList"></ul>
-    </details>
+    <div class="day-options">
+      <details id="base" class="base" hidden>
+        <summary><span id="baseTitle"></span><span class="base-short">Без замен</span></summary>
+        <ul id="baseList"></ul>
+      </details>
+      <button type="button" class="info-btn" id="infoBtn" aria-controls="banner" aria-expanded="false" hidden>
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <circle cx="10" cy="10" r="8.2"/><path d="M10 9v5M10 6v.2" stroke-linecap="round"/>
+        </svg><span>Замены<span class="info-day"> на день</span></span>
+      </button>
+    </div>
     <section id="banner" class="banner" hidden></section>
     <!-- до первой пары и на перемене: какая пара следующая и через сколько (только телефон) -->
     <div id="nextUp" class="next-up" hidden></div>
     <div class="listbox">
-      <button type="button" id="infoBtn" class="info-btn" aria-controls="banner" aria-expanded="false"
-        aria-label="Замены на этот день" hidden>i</button>
       <section id="list" class="list" aria-label="Уроки" aria-busy="true">
         <!-- пока грузится расписание — серые заготовки карточек -->
         <div class="skel"></div><div class="skel"></div><div class="skel"></div>
@@ -251,10 +264,40 @@
         <button type="button" role="tab" data-who="group">Я студент</button>
         <button type="button" role="tab" data-who="teacher">Я преподаватель</button>
       </div>
-      <p class="picker-hint">Откройте группу и нажмите ☆ рядом с её названием, чтобы сделать её своей. Выбор сохранится на этом устройстве.</p>
+      <div id="favoriteTools" class="favorite-tools" hidden>
+        <span id="favoriteNote"></span>
+        <button type="button" id="editFavorites">+ Вторая группа</button>
+      </div>
+      <p class="picker-hint" id="favoriteHint">Нажмите ☆ рядом с названием группы, чтобы сохранить её на этом устройстве.</p>
       <div id="courses"></div>
       <div id="teacherList" class="tlist" hidden></div>
     </form>
+  </dialog>
+
+  <dialog id="replaceFavorite" class="favorite-dialog" aria-labelledby="replaceTitle">
+    <form method="dialog">
+      <h2 id="replaceTitle"></h2>
+      <p>Обе группы уже выбраны. Какую заменить?</p>
+      <div class="replace-options">
+        <button type="button" id="replaceFirst">Основную группу</button>
+        <button type="button" id="replaceSecond">Вторую группу</button>
+      </div>
+      <button class="favorite-cancel" autofocus>Отмена</button>
+    </form>
+  </dialog>
+
+  <dialog id="groupCompare" class="favorite-dialog" aria-labelledby="compareTitle">
+    <form method="dialog" class="compare-head">
+      <h2 id="compareTitle">Обе группы</h2>
+      <button class="close" aria-label="Закрыть" autofocus>✕</button>
+    </form>
+    <div class="compare-nav">
+      <button type="button" id="comparePrev" aria-label="Предыдущий день">‹</button>
+      <strong id="compareDate" aria-live="polite"></strong>
+      <button type="button" id="compareNext" aria-label="Следующий день">›</button>
+    </div>
+    <div class="compare-names"><strong id="compareFirst"></strong><strong id="compareSecond"></strong></div>
+    <div id="compareBody" role="region" aria-label="Расписание двух групп" tabindex="0"></div>
   </dialog>
 
   <dialog id="appearanceDialog" class="appearance-dialog" aria-labelledby="appearanceTitle">
