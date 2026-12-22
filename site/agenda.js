@@ -185,6 +185,16 @@
 
     var cancelled = [], extra = [];
     var changes = (zamena && zamena.changes) || [];
+    // У проверенного дня самоподготовки в распоряжении пустые графы урока и аудитории.
+    // Не придумываем время и не снимаем пары по сомнительной строке OCR.
+    var dayRow = changes.length === 1 && changes[0];
+    if (dayRow && !dayRow.event && !dayRow.lessons.length && !dayRow.time && !dayRow.room &&
+        /^день\s+самоподготовки$/i.test(dayRow.subject) && !dayRow.uncertain &&
+        zamena.checked_by_hand && zamena.ocr_ok === true && !zamena.ocr_uncertain &&
+        !zamena.manual_outdated && !zamena.load_failed && !zamena.week_doubt && !zamena.ocr_group_doubt) {
+      return applyManualCorrections({ date: date, weekday: wd, week: week, items: [], cancelled: [], changed: true,
+        off: { kind: "selfStudy", reason: "День самоподготовки", until: date } }, zamena, bells);
+    }
     changes.forEach(function (c, i) {
       // строка со временем вместо урока («8-30»): в понедельник до первой пары — это «Разговоры о важном»
       // (урок 0) — меняем их кабинет или отменяем их, а не добавляем вторую карточку
@@ -355,7 +365,7 @@
   // после конца семестра (validTo — data/groups/index.json: valid_to) — ничего (ag.expired)
   function groupDay(date, schedule, bells, z, off, validTo) {
     var ag = build(date, off ? Object.assign({}, schedule, { days: {} }) : schedule, bells, z);
-    ag.off = off || null;
+    ag.off = ag.off || off || null;
     if (off && !(z && z.changes && z.changes.length)) { ag.items = []; ag.cancelled = []; }
     if (validTo && date > validTo) { ag.items = []; ag.cancelled = []; ag.expired = true; }
     return ag;
