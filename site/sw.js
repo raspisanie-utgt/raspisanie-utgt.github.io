@@ -5,6 +5,16 @@
 // (data/teachers.json, data/rooms.json, data/info.json) — обновилось хоть одно из них,
 // версия меняется, и офлайн получает свежие данные без ручной очистки кэша.
 var CACHE = "utgt-__BUILD__";
+// Ссылка всегда остаётся в пределах этого сайта, включая отдельный тестовый путь.
+self.addEventListener("notificationclick", function (event) {
+  var data = event.notification.data;
+  if (!data || !data.teacher || !data.date) return;
+  event.notification.close();
+  var url = new URL("./", self.registration.scope);
+  url.searchParams.set("teacher", data.teacher);
+  url.searchParams.set("date", data.date);
+  event.waitUntil(self.clients.openWindow(url.href));
+});
 var ROOT = new URL("./", location.href);
 
 // На том же домене живёт тестовый сайт со своим офлайном. Имена основных сборок

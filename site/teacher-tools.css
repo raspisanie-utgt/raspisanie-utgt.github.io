@@ -1,0 +1,142 @@
+/* На телефоне длинной фамилии и часам отводим разные строки. */
+.tt-teacher:not(.desk) .top .chips {
+  display: grid; grid-column: 1 / -1; max-width: none; grid-template-columns: minmax(0,1fr) repeat(3, var(--control-size, 44px));
+  justify-items: stretch; padding-bottom: 3px;
+}
+.tt-teacher .top .chips #groupBtn { justify-content: center; min-width: 0; }
+.tt-teacher .top #groupName { min-width: 0; overflow-wrap: anywhere; }
+.tt-teacher .top #groupName .w { max-width: 100%; white-space: normal; }
+.tt-teacher:not(.desk) .top .clock, .tt-teacher:not(.desk) .top:has(.favorite-groups:not([hidden])) .clock {
+  grid-column: 2; grid-row: 2; align-self: center;
+}
+.tt-teacher:not(.desk) .top .clock-row { min-height: 32px; }
+.tt-teacher:not(.desk) .top .clock span { font-size: 23px; }
+.tt-teacher:not(.desk) .top .eyebrow { grid-column: 1; align-self: center; }
+.tt-teacher:not(.desk) .top .specialty { display: none; }
+.tt-teacher.desk .desk-bar .chips { flex-wrap: nowrap; max-width: 348px; min-width: 0; }
+.tt-teacher.desk .desk-bar .chips #groupBtn { font-size: 17px; padding-inline: 8px; }
+/* Все четыре действия видны без горизонтальной прокрутки. */
+#teacherBar { grid-column: 1 / -1; margin: 0 0 12px; min-width: 0; overflow-wrap: anywhere; }
+#weekView > #teacherBar { margin: 0; }
+#teacherBar button, .tt-summary button, #teacherPanel button, #teacherControls .tt-tabs button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--accent);
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; min-height: 42px;
+  min-width: 0; padding: 8px 12px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.tt-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#teacherBar .tt-actions button { padding: 8px 4px; position: relative; }
+.tt-icon { display: block; width: 21px; height: 21px; flex: none; pointer-events: none; }
+.tt-count { border-radius: 20px; font-size: 12px; padding: 1px 6px; background: var(--accent); color: var(--on-accent); }
+#teacherBar > button { border: 0; background: var(--accent-soft); padding: 7px 12px; margin: 0 6px 6px 0; font-size: 14px; }
+#teacherBar > .tt-unread, .tt-warning, .tt-urgent { background: var(--warn-soft); color: var(--warn); }
+#teacherBar button:focus-visible, #teacherDialog :is(button,select,a):focus-visible, .tt-group:focus-visible {
+  outline: 3px solid currentColor; outline-offset: 2px;
+}
+.tt-group { display: inline-block; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.tt-teacher .wday:has(h3[role="button"]) { cursor: pointer; }
+.tt-teacher .wday h3[role="button"] { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; cursor: pointer; }
+.tt-teacher .wday h3[role="button"] .cnt { margin-left: auto; white-space: nowrap; }
+.tt-teacher .wday h3[role="button"]::after { content: "▾"; color: var(--muted); font-size: 13px; }
+.tt-teacher .wday .tt-group { padding: 3px 1px; margin-block: -3px; }
+.tlesson .tt-group { padding: 4px 2px; margin: -3px 0; }
+#nextUp .tt-group { color: inherit; padding-block: 4px; margin-block: -4px; }
+#nextUp > strong { display: block; font-size: 14px; margin-top: 6px; }
+#nextUp .rm { max-width: 100%; overflow-wrap: anywhere; }
+.tt-guess { display: inline-block; max-width: 100%; background: var(--warn-soft); color: var(--warn);
+  border-radius: 6px; padding: 2px 6px; font-size: 12px; line-height: 1.25; font-weight: 600;
+  margin: 3px 0 1px; vertical-align: middle; overflow-wrap: anywhere; white-space: normal; }
+.tt-walk { text-align: center; font-weight: 600; font-size: 14px; line-height: 1.4; padding: 6px 10px; border-radius: 10px; }
+.tt-walk:not(.tt-urgent) { color: var(--muted); }
+.tt-summary button { padding: 6px 10px; min-height: 36px; margin-left: 6px; font-size: 14px; }
+.tt-sub { font-size: 14px; color: var(--muted); margin: 6px 0 12px; }
+.tt-note, .tt-warning { font-size: 14px; padding: 10px 12px; border-radius: 10px; margin: 8px 0; }
+.tt-note { background: var(--accent-soft); color: var(--accent); }
+#teacherDialog[open] {
+  display: flex; flex-direction: column; gap: 8px; margin: auto;
+  width: min(590px, calc(100vw - 24px)); max-height: min(850px, calc(100vh - 26px));
+  max-height: min(850px, calc(100dvh - 26px)); line-height: 1.4; overflow: hidden;
+}
+#teacherDialog[data-mode="curator"] { width: min(780px, calc(100vw - 24px)); }
+#teacherDialog:is([data-mode="notify"],[data-mode="more"]) { width: min(430px, calc(100vw - 24px)); }
+#teacherDialog h2 { overflow-wrap: anywhere; }
+#teacherControls:empty { display: none; }
+#teacherControls { flex: none; }
+#teacherPanel { overflow-y: auto; overflow-wrap: anywhere; min-height: 0; overscroll-behavior: contain; padding: 2px; }
+#teacherDialog .compare-nav { margin: 4px 0; }
+#teacherDialog .compare-nav strong { overflow-wrap: anywhere; }
+.tt-menu { display: grid; gap: 6px; }
+#teacherPanel .tt-menu button { justify-content: start; text-align: left; min-height: 48px; gap: 12px; }
+#teacherPanel .tt-primary, #teacherControls .tt-tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.tt-tabs, .tt-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.tt-selects { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); margin-bottom: 0; }
+#teacherDialog select {
+  font: inherit; font-size: 16px; color: var(--text); background: var(--bg); width: 100%; min-width: 0; min-height: 44px;
+  padding: 6px; border: 1px solid var(--frame); border-radius: 10px; text-overflow: ellipsis;
+}
+.tt-curator { align-items: center; margin-top: 8px; padding: 0; font-size: 16px; overflow-wrap: anywhere; }
+.tt-day { margin: 14px 0 4px; }
+.tt-day h3 { font-size: 16px; margin: 0 0 6px; }
+.tt-change, .tt-rooms > div { background: var(--bg); padding: 12px; border-radius: 14px; font-size: 15px; }
+.tt-change + .tt-change { margin-top: 6px; }
+.tt-change > div:first-child { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.tt-change > div:first-child span, .tt-change small { color: var(--warn); font-weight: 600; font-size: 13px; }
+.tt-change b { display: block; margin: 4px 0; }
+.tt-was, .tt-rooms small { color: var(--muted); }
+.tt-rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 8px; }
+.tt-rooms b { display: block; color: var(--accent); font-size: 19px; font-variant-numeric: tabular-nums; }
+.tt-rooms small { display: block; font-size: 13px; }
+.tt-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-bottom: 10px; }
+.tt-metrics div { text-align: center; padding: 10px 4px; color: var(--muted); background: var(--bg); border-radius: 12px; font-size: 14px; }
+.tt-metrics b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; color: var(--accent); }
+.tt-load-row { padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.tt-load-title { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; justify-content: space-between; }
+.tt-load-title strong { color: var(--accent); font-size: 15px; }
+.tt-load-row .tt-sub { margin: 2px 0 0; }
+#teacherPrint { display: none; }
+@media (hover: hover) {
+  #teacherBar button:hover, #teacherPanel button:hover, .tt-summary button:hover { border-color: var(--accent); background: var(--accent-soft); }
+}
+@media (max-width: 570px) {
+  .tt-actions { gap: 5px; }
+  #teacherBar .tt-actions button { flex-direction: column; gap: 4px; padding: 8px 0; font-size: 13px; line-height: 1.1; }
+  .tt-count { position: absolute; right: 3px; top: 3px; padding: 2px 5px; }
+  #teacherDialog[open] { padding: 12px; }
+  #teacherDialog .compare-nav strong { font-size: 15px; }
+  #teacherDialog .compare-lesson { padding: 8px; }
+}
+@media (max-width: 389px) {
+  .tt-selects { grid-template-columns: 1fr; }
+  .tt-metrics div { font-size: 12px; }
+  #teacherDialog h2 { font-size: 18px; }
+  #teacherBar .tt-actions button { font-size: 12px; }
+}
+@media (max-width: 334px) {
+  .tt-teacher:not(.desk) .top .chips #groupBtn { padding: 3px 5px; font-size: 14px; }
+  .tt-teacher:not(.desk) .top .eyebrow { font-size: 12px; }
+  .tt-teacher:not(.desk) .top .clock span { font-size: 21px; }
+  .tt-actions { grid-template-columns: 1fr 1fr; }
+  #teacherBar .tt-actions button { flex-direction: row; font-size: 13px; }
+  #teacherBar .tt-actions .tt-icon { display: none; }
+  .tt-count { position: static; }
+  #teacherDialog .compare-row { gap: 4px; }
+  #teacherDialog .compare-lesson { padding: 6px; font-size: 13px; }
+}
+@media (max-height: 540px) {
+  #teacherDialog[open] { display: block; overflow-y: auto; }
+  #teacherPanel { overflow: visible; }
+}
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  html:has(.tt-printing), body.tt-printing { color-scheme: light; background: white !important; height: auto !important; overflow: visible !important; }
+  body.tt-printing > :not(#teacherPrint), body.tt-printing::before, body.tt-printing::after { display: none !important; }
+  body.tt-printing dialog::backdrop { background: transparent !important; }
+  body.tt-printing #teacherPrint { display: block; font: 10pt/1.26 Arial, sans-serif; color: #141d2e; width: 100%; }
+  #teacherPrint * { color: inherit; background: none; margin: 0; padding: 0; border-radius: 0; font-size: inherit; }
+  #teacherPrint h1 { font-size: 18pt; margin-bottom: 2mm; }
+  #teacherPrint p { margin: 1mm 0; }
+  #teacherPrint article { border-top: 1px solid #8a9ab2; margin-top: 3mm; padding-top: 2mm; break-inside: avoid; }
+  #teacherPrint .tt-load-title { font-size: 11pt; }
+  #teacherPrint .tt-sub, #teacherPrint .tt-walk { font-size: 9pt; color: #34445a; }
+  #teacherPrint .tt-print-line { display: grid; grid-template-columns: 25mm 28mm minmax(0,1fr) 32mm; gap: 2mm; margin-top: 1mm; overflow-wrap: anywhere; }
+  #teacherPrint .tt-warning { font-weight: bold; }
+}

@@ -74,7 +74,9 @@
         i = 0; guessed = true;
       }
       if (i < 0) return;
-      items.push({ group: s.group, subject: subj[i] || subj[0], room: rooms[i] || rooms[0] || "",
+      var missing = it.roomUnspecified || (it.missingRoomParts && it.missingRoomParts[i]);
+      items.push({ group: s.group, subject: subj[i] || subj[0], room: missing ? "" : rooms[i] || rooms[0] || "",
+        roomUnspecified: !!missing,
         lessons: it.lessons, start: it.start, end: it.end, startText: it.startText, endText: it.endText,
         changed: !!it.changed, guessed: guessed, uncertain: !!it.uncertain, maybeCancel: !!it.maybeCancel });
     });
@@ -88,26 +90,29 @@
         if (!still) removed.push({ group: s.group, subject: split(it.subject)[i] || it.subject, startText: it.startText, endText: it.endText, start: it.start });
       });
     }
-    return { items: items, removed: removed };
+    return { items: items, removed: removed, conflicts: (ag.manual_conflicts || []).length };
   }
 
   // День преподавателя: пары по времени; одна и та же пара у нескольких групп (поток) — одной строкой
   // schedules: [{ group, schedule, curator }]; zamena(group) -> замены группы на эту дату или null
   function day(teacher, date, schedules, bells, calendar, zamena) {
-    var who = norm(teacher), all = [], removed = [];
+    var who = norm(teacher), all = [], removed = [], conflicts = false;
     schedules.forEach(function (s) {
       var r = groupDay(who, s, date, bells, calendar, zamena ? zamena(s.group) : null);
       all = all.concat(r.items);
       removed = removed.concat(r.removed);
+      if (r.conflicts) conflicts = true;
     });
     all.sort(function (a, b) { return a.start - b.start || a.group.localeCompare(b.group, "ru"); });
     var items = [];
     all.forEach(function (l) {
-      var same = items.filter(function (x) { return x.start === l.start && norm(x.subject) === norm(l.subject); })[0];
+      var same = items.filter(function (x) { return x.start === l.start && x.end === l.end && norm(x.subject) === norm(l.subject); })[0];
       if (same) {
         same.groups.push(l.group);
         if (l.room && same.rooms.indexOf(l.room) < 0) same.rooms.push(l.room);
+        if (l.roomUnspecified) (same.missingRoomGroups || (same.missingRoomGroups = [])).push(l.group);
         same.changed = same.changed || l.changed;
+        same.uncertain = same.uncertain || l.uncertain;
         same.guessed = same.guessed || l.guessed;
         same.maybeCancel = same.maybeCancel || l.maybeCancel;
         return;
@@ -115,9 +120,11 @@
       items.push({ groups: [l.group], rooms: l.room ? [l.room] : [], subject: l.subject, lessons: l.lessons,
         start: l.start, end: l.end, startText: l.startText, endText: l.endText,
         changed: l.changed, guessed: l.guessed, uncertain: l.uncertain, maybeCancel: l.maybeCancel });
+      if (l.roomUnspecified) items[items.length - 1].missingRoomGroups = [l.group];
     });
     removed.sort(function (a, b) { return a.start - b.start; });
-    return { items: items, removed: removed };
+    // У потока только одна группа могла сменить кабинет. Для сравнения сохраняем строки до объединения.
+    return { items: items, removed: removed, entries: all, conflicts: conflicts };
   }
 
   // Где сейчас и где следующая пара — для подсказки в карточке урока
