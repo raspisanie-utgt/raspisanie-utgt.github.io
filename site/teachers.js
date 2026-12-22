@@ -92,22 +92,23 @@
         if (!still) removed.push({ group: s.group, subject: split(it.subject)[i] || it.subject, startText: it.startText, endText: it.endText, start: it.start });
       });
     }
-    return { items: items, removed: removed };
+    return { items: items, removed: removed, conflicts: (ag.manual_conflicts || []).length };
   }
 
   // День преподавателя: пары по времени; одна и та же пара у нескольких групп (поток) — одной строкой
   // schedules: [{ group, schedule, curator }]; zamena(group) -> замены группы на эту дату или null
   function day(teacher, date, schedules, bells, calendar, zamena) {
-    var who = norm(teacher), all = [], removed = [];
+    var who = norm(teacher), all = [], removed = [], conflicts = false;
     schedules.forEach(function (s) {
       var r = groupDay(who, s, date, bells, calendar, zamena ? zamena(s.group) : null);
       all = all.concat(r.items);
       removed = removed.concat(r.removed);
+      if (r.conflicts) conflicts = true;
     });
     all.sort(function (a, b) { return a.start - b.start || a.group.localeCompare(b.group, "ru"); });
     var items = [];
     all.forEach(function (l) {
-      var same = items.filter(function (x) { return x.start === l.start && !!x.startOnly === !!l.startOnly &&
+      var same = items.filter(function (x) { return x.start === l.start && x.end === l.end && !!x.startOnly === !!l.startOnly &&
         x.overlapTime === l.overlapTime && x.usualStart === l.usualStart && norm(x.subject) === norm(l.subject); })[0];
       if (same) {
         same.groups.push(l.group);
@@ -126,7 +127,8 @@
       if (l.roomUnspecified) items[items.length - 1].missingRoomGroups = [l.group];
     });
     removed.sort(function (a, b) { return a.start - b.start; });
-    return { items: items, removed: removed };
+    // У потока только одна группа могла сменить кабинет. Для сравнения сохраняем строки до объединения.
+    return { items: items, removed: removed, entries: all, conflicts: conflicts };
   }
 
   // Где сейчас и где следующая пара — для подсказки в карточке урока

@@ -22,6 +22,8 @@
   <script src="agenda.js" defer></script>
   <script src="calendar.js" defer></script>
   <script src="teachers.js" defer></script>
+  <script src="teacher-tools.js" defer></script>
+  <script src="teacher-view.js" defer></script>
   <script src="room-survey.js" defer></script>
   <script src="visit-stats.js" defer></script>
   <script src="app.js" defer></script>
@@ -50,6 +52,7 @@
   </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="groups.css">
+  <link rel="stylesheet" href="teacher-tools.css">
   <link rel="stylesheet" href="desktop.css" media="(min-width: 1024px)">
   <link rel="stylesheet" href="room-survey.css">
   <link rel="stylesheet" href="winter.css">
@@ -102,6 +105,7 @@
     <div id="dayView">
     <!-- подписи столбцов «Сегодня · 3 пары · до 14:20» — только на компьютере (desktop.css) -->
     <h2 class="col-head" id="dayHead"><span id="dayHeadT"></span><small id="dayHeadM"></small></h2>
+    <section id="teacherBar" aria-label="Преподавателю" hidden></section>
     <div class="day-options">
       <details id="base" class="base" hidden>
         <summary><span id="baseTitle"></span><span class="base-short">Без замен</span></summary>
@@ -285,6 +289,16 @@
       <button class="favorite-cancel" autofocus>Отмена</button>
     </form>
   </dialog>
+
+  <dialog id="teacherDialog" class="favorite-dialog" aria-labelledby="teacherTitle">
+    <form method="dialog" class="compare-head">
+      <h2 id="teacherTitle">Преподавателю</h2>
+      <button class="close" aria-label="Закрыть" autofocus>✕</button>
+    </form>
+    <div id="teacherControls"></div>
+    <div id="teacherPanel" role="region" aria-labelledby="teacherTitle" tabindex="0"></div>
+  </dialog>
+  <section id="teacherPrint" hidden></section>
 
   <dialog id="groupCompare" class="favorite-dialog" aria-labelledby="compareTitle">
     <form method="dialog" class="compare-head">
