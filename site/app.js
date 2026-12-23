@@ -235,7 +235,7 @@
   function staleHTML() {
     var st = state.data.status || {}, when = A.staleSince(st, new Date());
     if (when) return "<strong>Данные не обновлялись с " + when + "</strong>Замены могли выйти позже — сверьтесь с сайтом техникума.";
-    if (st.ok === false) return "<strong>Последняя проверка сайта техникума не удалась</strong>Замены могут быть неполными — сверьтесь с сайтом техникума.";
+    if (st.ok === false) return "<strong>Не удалось проверить, есть ли новые замены</strong>Показаны сохранённые данные. Сверьтесь с сайтом техникума.";
     return "";
   }
 
@@ -440,11 +440,11 @@
       $("weekView").innerHTML = days.map(function (ag, i) {
         var d = dates[i];
         var body = ag.items.length ? ag.items.map(function (it) {
-          var who = shortTeacher(it.teacher) + (it.guessed ? " (предположительно)" : "");
+          var who = teacherLabel(it);
           return '<li class="' + (it.changed ? "changed" : "") + '"><span class="t">' + it.startText + "</span>" +
-            '<span class="s">' + esc(nice(it.subject)) + (A.roomNotice(it) ? " ⚠️ " + esc(A.roomNotice(it)) : "") + (it.changed ? ' <span class="tag">замена</span>' : "") + teacherView.guess(it) + "</span>" +
+            '<span class="s">' + esc(nice(it.subject)) + (A.roomNotice(it) ? " ⚠️ " + esc(A.roomNotice(it)) : "") + (it.changed ? ' <span class="tag">замена</span>' : "") + (it.guessed ? ' <small>' + esc(who) + '</small>' : "") + "</span>" +
             '<span class="r">' + esc(String(it.room || "").split(" / ").map(roomLabel).join(" / ")) + "</span>" +
-            detHTML(it, [nice(it.subject) !== it.subject ? it.subject : "", who, it.was ? "Было по расписанию: " + nice(it.was) : ""].concat(roomPlaces(it.room))) + "</li>";
+            detHTML(it, [nice(it.subject) !== it.subject ? it.subject : "", it.guessed ? "" : who, it.was ? "Было по расписанию: " + nice(it.was) : ""].concat(roomPlaces(it.room))) + "</li>";
         }).join("") : '<li class="none">' + (ag.off ? esc(ag.off.reason) : "Занятий нет") + "</li>";
         return weekDayHTML(d, i, now, d === now.date ? ' <span class="tag state">сегодня</span>' : "", body, ag.items.length);
       }).join("") + '<p class="hint">' + (state.indexFailed ? "Список замен временно недоступен — расписание может быть неполным." : "Замены показаны только на дни, на которые их уже опубликовали.") + "</p>";
@@ -602,13 +602,18 @@
     }).filter(Boolean).join(" / ");
   }
 
+  function teacherLabel(it) {
+    var name = shortTeacher(it.teacher);
+    return it.guessed && name ? "Обычно ведёт " + name : name;
+  }
+
   function teacherInfo(teacher, it) {
     // Мероприятие не является учебным предметом; преподаватель может быть не указан.
     if (it && (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(String(it.subject || "")))) return "";
     if (!teacher) return it && /Разговоры о важном/i.test(it.subject) ? "Ведёт куратор группы."
       : "Преподаватель неизвестен — этого предмета нет в расписании группы.";
     return "<strong>" + esc(shortTeacher(teacher)) + "</strong>" + (it && it.curator ? "Куратор группы" : "") +
-      (it && it.guessed ? "Преподаватель определён по обычному расписанию. В распоряжении фамилии нет." : "");
+      (it && it.guessed ? "В распоряжении фамилия не указана. Здесь показан преподаватель из обычного расписания группы." : "");
   }
 
   // Языковая подгруппа: по умолчанию английский (обычное расписание), тумблер — немецкий
@@ -1173,8 +1178,7 @@
       else if (it.changed) tags += '<span class="tag">замена</span>';
       if (it.event) tags += '<span class="tag">' + (it.event.dress === "yes" ? "парадная форма" : "без парадной формы") + "</span>";
       if (it.uncertain && !it.maybeCancel) tags += '<span class="tag" title="распознано неуверенно">?</span>';
-      tags += teacherView.guess(it);
-      var who = [shortTeacher(it.teacher), it.was ? "вместо: " + it.was : ""].filter(Boolean).join(" · ");
+      var who = [teacherLabel(it), it.was ? "вместо: " + it.was : ""].filter(Boolean).join(" · ");
       var key = it.startText + " " + it.subject + (it.event ? " " + it.event.id : "");
       var fix = updRow(upd, it), wasLine = "";
       if (fix) {
@@ -1253,10 +1257,11 @@
       x.fillStyle = "#10131a"; f(600, 20);
       r.sub.forEach(function (l, j) { x.fillText(l, TX, y + 34 + j * 26); });
       var ly = y + 34 + r.sub.length * 26 - 2;
-      x.fillStyle = "#6b7280"; f(400, 16); x.fillText(r.it.teacher || "", TX, ly, W - TX - P - (r.it.guessed ? 180 : 72));
+      var teacher = teacherLabel(r.it);
+      x.fillStyle = "#6b7280"; f(400, 16); x.fillText(teacher, TX, ly, W - TX - P - 72);
       if (r.it.changed) {
-        var tw = r.it.teacher ? Math.min(x.measureText(r.it.teacher) + 10, W - TX - P - (r.it.guessed ? 170 : 62)) : 0;
-        x.fillStyle = "#9a5b00"; f(600, 15); x.fillText(r.it.guessed ? "предположительно · замена" : "замена", TX + tw, ly, W - TX - tw - P);
+        var tw = teacher ? Math.min(x.measureText(teacher).width + 10, W - TX - P - 62) : 0;
+        x.fillStyle = "#9a5b00"; f(600, 15); x.fillText("замена", TX + tw, ly, W - TX - tw - P);
       }
       if (r.room) { x.fillStyle = col; f(700, 20); x.textAlign = "right"; x.fillText(r.room, W - P, y + 34); x.textAlign = "left"; }
       y += r.h;
@@ -1935,7 +1940,7 @@
     return '<div class="compare-lesson ' + subjColor(it.subject) + (current ? ' current' : '') + (cancelled ? ' cancelled-item' : '') + '">' +
       '<time>' + (current ? 'Сейчас · ' : '') + esc(it.startText) + '–' + esc(it.endText) + '</time>' +
       (status ? '<em>' + status + '</em>' : '') + '<strong>' + esc(title) + '</strong>' +
-      (!cancelled && it.teacher ? '<small>' + esc(shortTeacher(it.teacher)) + (it.guessed ? ' · предположительно' : '') + '</small>' : '') +
+      (!cancelled && it.teacher ? '<small>' + esc(teacherLabel(it)) + '</small>' : '') +
       (!cancelled && room ? '<span>' + esc(room) + '</span>' : '') + '</div>';
   }
   function compareHTML(groups, schedules, date, order) {
