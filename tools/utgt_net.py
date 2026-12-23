@@ -37,7 +37,7 @@ def ours(url):
 
 def _request(self, method, url, *args, **kwargs):
     global _https_dead
-    if not ours(url) or method.upper() != "GET":
+    if not ours(url) or method.upper() not in ("GET", "HEAD"):
         return _orig(self, method, url, *args, **kwargs)
     plain = "http://" + url[8:]
     t = kwargs.get("timeout")

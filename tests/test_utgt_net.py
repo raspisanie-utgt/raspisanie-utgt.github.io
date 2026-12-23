@@ -49,7 +49,8 @@ def test_retry_https_after_both_connections_failed(monkeypatch):
     assert calls == [page, page.replace("https:", "http:"), page, image]
 
 
-def test_saved_http_preference_is_not_permanent(monkeypatch):
+@pytest.mark.parametrize("method, path", [("GET", "images/23-12-2026.png"), ("HEAD", "bells.pdf")])
+def test_saved_http_preference_is_not_permanent(monkeypatch, method, path):
     calls = []
 
     def fake(self, method, url, **kw):
@@ -60,9 +61,9 @@ def test_saved_http_preference_is_not_permanent(monkeypatch):
 
     monkeypatch.setattr(utgt_net, "_orig", fake)
     monkeypatch.setattr(utgt_net, "_https_dead", True)
-    image = "https://utgt-pgups.ru/images/23-12-2026.png"
-    assert requests.get(image, timeout=45) == "ok"
-    assert calls == [image.replace("https:", "http:"), image]
+    source = "https://utgt-pgups.ru/" + path
+    assert requests.request(method, source, timeout=45) == "ok"
+    assert calls == [source.replace("https:", "http:"), source]
     assert not utgt_net._https_dead
 
 
