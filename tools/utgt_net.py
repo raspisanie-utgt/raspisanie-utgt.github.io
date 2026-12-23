@@ -4,12 +4,15 @@
 (страница замен общедоступная, риск подмены по дороге — маленький).
 
 Подключить: `import utgt_net` после `import requests` — меняет поведение запросов requests только к этому сайту;
-к остальным (GitHub, ВК, Гугл) — как было. Раз https в этом запуске не ответил, дальше сразу http.
+к остальным (GitHub, ВК, Гугл) — как было. Только для чтения. После двух сетевых ошибок
+даём обоим способам вторую попытку. Следующий файл начинаем с последнего рабочего способа.
 """
+import time
+
 import requests
 
 HOST = "utgt-pgups.ru"
-CONNECT = 20  # секунд ждать подключения по https, прежде чем пробовать http
+CONNECT = 12  # 4 подключения и пауза укладываются в прежние 60 секунд ожидания HTTP
 _orig = requests.Session.request
 _https_dead = False
 
@@ -34,19 +37,27 @@ def ours(url):
 
 def _request(self, method, url, *args, **kwargs):
     global _https_dead
-    if not ours(url):
+    if not ours(url) or method.upper() != "GET":
         return _orig(self, method, url, *args, **kwargs)
     plain = "http://" + url[8:]
-    if _https_dead:
-        return _orig(self, method, plain, *args, **kwargs)
     t = kwargs.get("timeout")
-    quick = dict(kwargs, timeout=(CONNECT, t[1] if isinstance(t, tuple) else (t or 60)))
-    try:
-        return _orig(self, method, url, *args, **quick)
-    except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as error:
-        _https_dead = True
-        print(f"HTTPS к {HOST}: {failure_reason(error)} — пробую HTTP")
-        return _orig(self, method, plain, *args, **kwargs)
+    connect, read = t if isinstance(t, tuple) else (t, t or 60)
+    quick = dict(kwargs, timeout=(min(connect or CONNECT, CONNECT), read))
+    routes = ((plain, url) if _https_dead else (url, plain)) * 2
+    for i, target in enumerate(routes):
+        if i == 2:
+            time.sleep(2)  # при мгновенном обрыве не повторять запросы подряд
+        try:
+            response = _orig(self, method, target, *args, **quick)
+        except (requests.ConnectionError, requests.Timeout) as error:
+            if i == len(routes) - 1:
+                _https_dead = False
+                raise
+            current, following = ("HTTPS", "HTTP") if target == url else ("HTTP", "HTTPS")
+            print(f"{current} к {HOST}: {failure_reason(error)} — пробую {following}")
+        else:
+            _https_dead = target == plain
+            return response
 
 
 requests.Session.request = _request
