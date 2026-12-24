@@ -20,10 +20,10 @@
    ]
   }
  ],
- "title": "",
+ "title": "Четверг, 2-я неделя",
  "po_raspisaniyu": false,
  "ocr_ok": true,
- "ocr_uncertain": true,
+ "ocr_uncertain": false,
  "ocr_group_doubt": false,
  "week_doubt": false,
  "groups_in_order": [
@@ -214,18 +214,18 @@
    {
     "lessons": [],
     "time": "10:40",
-    "subject": "Обшия курс железных порог (ЭКЗАМЕН)",
+    "subject": "Общий курс железных дорог (экзамен)",
     "room": "2-12",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "21-Д": [
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "21-А": [
@@ -235,9 +235,9 @@
      2
     ],
     "time": null,
-    "subject": "Электронная техника (КОНСУЛЬТАЦИЯ)",
+    "subject": "Электронная техника (консультация)",
     "room": "1-30",
-    "uncertain": true
+    "uncertain": false
    },
    {
     "lessons": [
@@ -264,9 +264,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "21-Л": [
@@ -299,25 +299,25 @@
     "time": null,
     "subject": "Электротехника",
     "room": "1-14",
-    "uncertain": true
+    "uncertain": false
    },
    {
     "lessons": [
      10
     ],
     "time": null,
-    "subject": "Электротехника (КОНСУЛЬТАПИЯ)",
+    "subject": "Электротехника (консультация)",
     "room": "1-14",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "31-П": [
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "31-Д": [
@@ -333,9 +333,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "31-С": [
@@ -368,9 +368,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "41-Д": [
@@ -411,9 +411,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "41-С": [
@@ -448,5 +448,6 @@
     "uncertain": false
    }
   ]
- }
+ },
+ "checked_by_hand": "Сверено с изображением распоряжения №106 для всех 19 групп."
 }
