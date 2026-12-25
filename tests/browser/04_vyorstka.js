@@ -2,7 +2,9 @@
 // светлая и тёмная тема. Всё раскрыто. Ничего не вылезает за карточки и экран, текст не обрезается,
 // длинное в окнах листается.
 const assert = require('node:assert/strict');
-const { URL, WIDTHS, groups, lastZ, read, launch, page, report, tab, openWhere, openHistory } = require('./lib');
+const { URL, WIDTHS, groups, lastZ, NOW, read, launch, page, report, tab, openWhere, openHistory } = require('./lib');
+const { expectedNextDates } = require('./wide-layout-expectations');
+const Agenda = require('../../site/agenda');
 
 function layoutCheck() {
   const bad = [];
@@ -53,6 +55,10 @@ const openAll = (p) => p.evaluate(() => {
 async function checkWideAspect(p, s, check) {
   const order = read('data/zameny/' + lastZ() + '.json');
   const group = order.all_changes['11-А'] ? '11-А' : Object.keys(order.all_changes)[0];
+  const groupIndex = read('data/groups/index.json');
+  const groupFile = groupIndex.groups.find(g => g.group === group).file;
+  const expected = expectedNextDates({ date: Agenda.moscowNow(NOW()).date, group, schedule: read('data/groups/' + groupFile),
+    bells: read('data/bells.json'), calendar: read('data/calendar.json'), validTo: groupIndex.valid_to, width: s.w, mobile: s.mob });
   await p.goto(URL + '?group=' + encodeURIComponent(group));
   await p.locator('#list .lesson, #list .empty').first().waitFor();
   await tab(p, 'week');
@@ -62,6 +68,10 @@ async function checkWideAspect(p, s, check) {
   await tab(p, '0');
   await p.locator('.tabs [data-day="0"][aria-selected="true"]').waitFor();
   await p.locator('#images #imageList a').first().waitFor();
+  // The main day and image may render before the asynchronous side-day columns.
+  // Wait for the known number of valid next days, not the maximum CSS capacity.
+  await p.waitForFunction(count => [...document.querySelectorAll('#nextDay, #nextDay2, #nextDay3, #nextDay4')]
+    .filter(el => { const r = el.getBoundingClientRect(); return r.width && r.height; }).length === count, expected.length);
   await p.evaluate(() => scrollTo(0, 0));
   const alignment = await p.evaluate(() => {
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON();
@@ -75,7 +85,7 @@ async function checkWideAspect(p, s, check) {
   if (s.mob) {
     assert.equal(alignment.extraDays.length, 0, 'mobile should show one day at a time');
   } else {
-    assert.equal(alignment.extraDays.length, s.w === 3440 ? 3 : 2, 'wrong number of desktop day columns');
+    assert.equal(alignment.extraDays.length, expected.length, 'wrong number of desktop day columns: ' + expected.join(', '));
     const columns = [alignment.day, ...alignment.extraDays, alignment.side];
     for (let i = 1; i < columns.length; i++) {
       assert.ok(columns[i - 1].right <= columns[i].left + 1, 'desktop columns overlap');

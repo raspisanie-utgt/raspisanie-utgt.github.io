@@ -1100,10 +1100,18 @@
   // следующие учебные дни после date (пропуская воскресенья, праздники, каникулы) — вторым столбцом,
   // на широких мониторах (21:9, 32:9) — ещё до трёх: сколько столбцов показать, решает desktop.css
   var NEXT = ["", "2", "3", "4"];
-  function hideNext() { NEXT.forEach(function (n) { $("nextDay" + n).hidden = true; }); }
+  function hideNext() {
+    renderNext.token = (renderNext.token || 0) + 1;
+    NEXT.forEach(function (n) { $("nextDay" + n).hidden = true; });
+  }
   function renderNext(date, now) {
-    var g = state.group, token = renderNext.token = (renderNext.token || 0) + 1;
+    var g = state.group, viewToken = render.token, token = renderNext.token = (renderNext.token || 0) + 1;
+    function current() {
+      return token === renderNext.token && !outdated(viewToken) && isDesk() &&
+        !state.teacher && state.offset !== "week" && state.group === g;
+    }
     scheduleFor(g).then(function (schedule) {
+      if (!current()) return;
       var days = [];
       for (var i = 1; i <= 35 && days.length < NEXT.length; i++) {
         var c = A.addDays(date, i);
@@ -1113,7 +1121,7 @@
         var d = days[k];
         if (!d) { $("nextDay" + n).hidden = true; return null; }
         return zamenaFor(d).then(function (raw) {
-          if (token !== renderNext.token || !isDesk()) return;
+          if (!current()) return;
           var z = zamenaForGroup(raw, g), ag = build(d, schedule, z);
           $("nextT" + n).textContent = dayLabel(d, now);
           $("nextM" + n).textContent = pairsMeta(ag, d, now);
