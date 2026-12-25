@@ -1,0 +1,325 @@
+{
+ "date": "2026-12-26",
+ "source": "https://utgt-pgups.ru/index.php?option=com_content&view=article&id=58",
+ "fetched_at": "2026-12-25T11:03+03:00",
+ "first_seen": "2026-12-25T11:03+03:00",
+ "updated_at": null,
+ "prev_all_changes": null,
+ "images": [
+  {
+   "url": "https://utgt-pgups.ru/images/26_12_2026.png",
+   "file": "2026-12-26-1.png",
+   "sha1": "992bdeef58c44558168d7cebabc7cf623f6ab609",
+   "table": [
+    10,
+    147,
+    476,
+    626,
+    487,
+    633
+   ]
+  }
+ ],
+ "title": "Суооота, 2-я неделя",
+ "po_raspisaniyu": false,
+ "ocr_ok": true,
+ "ocr_uncertain": true,
+ "ocr_group_doubt": true,
+ "week_doubt": false,
+ "groups_in_order": [
+  "11-А",
+  "11-В",
+  "11-Д",
+  "11-Л",
+  "11-П",
+  "11-С",
+  "21-А",
+  "21-Д",
+  "21-Л",
+  "21-П",
+  "21-С",
+  "31-А",
+  "31-Д",
+  "31-П",
+  "41-А",
+  "41-Д",
+  "41-П",
+  "41-С",
+  "?"
+ ],
+ "all_changes": {
+  "11-П": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "11-Д": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Математика",
+    "room": "1-8",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "11-А": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Математика",
+    "room": "1-8",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-С": [
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   }
+  ],
+  "11-В": [
+   {
+    "lessons": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Математика",
+    "room": "1-8",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-Л": [
+   {
+    "lessons": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "ФИЗИК",
+    "room": "2-5",
+    "uncertain": true
+   }
+  ],
+  "21-П": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "Ггодезих ЭКЗАМЕН)",
+    "room": "2-2",
+    "uncertain": true
+   }
+  ],
+  "21-Д": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "Сзанции иузлы (ЭКЗАМЕН)",
+    "room": "1-15",
+    "uncertain": true
+   }
+  ],
+  "21-А": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "Электрические измерения",
+    "room": "1-14",
+    "uncertain": false
+   }
+  ],
+  "21-С": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "Математические методы решения прикладных профессиональных задач",
+    "room": "2-15",
+    "uncertain": false
+   }
+  ],
+  "21-Л": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "электротехних: (ЭКЗАМЕН)",
+    "room": "1-14",
+    "uncertain": true
+   }
+  ],
+  "31-П": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "МДК.03.01 Контроль технического состояния и устройств железнодорожного пути",
+    "room": "2-12",
+    "uncertain": true
+   }
+  ],
+  "31-Д": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Экзамен НМ. 01 Организация перевозочного процесса на транспорте (по Бидам транспорта) ЭКЗАМЕН)",
+    "room": "1-31",
+    "uncertain": true
+   }
+  ],
+  "31-А": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "МДК.01.01 Теоретические основы построения и эксплуатации станционных систем железнодорожной автоматики",
+    "room": "1-10",
+    "uncertain": false
+   }
+  ],
+  "?": [
+   {
+    "lessons": [],
+    "time": "13:00",
+    "subject": "МЛК 02.01 Мовт2жи технической эусилуатации линии сви (ЭКЗАМЕН)",
+    "room": "1-30",
+    "uncertain": true
+   }
+  ],
+  "41-П": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "МДК.04.01 Экономика, организация и планирование в путевом хозяйстве",
+    "room": "1-12",
+    "uncertain": false
+   }
+  ],
+  "41-Д": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "мак 95.05 еревозза грузов на особых условиях (по Бидам транспорта) (ЭКЗАМЕН)",
+    "room": "1-31",
+    "uncertain": true
+   }
+  ],
+  "41-А": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "МДК.02.01 Основы технического обслуживания устройств систем СЦБ и ЖАТ",
+    "room": "1-10",
+    "uncertain": false
+   }
+  ],
+  "41-С": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "1М.02.ЭК.. 1эхническая эксплуатация сетеи и устрозьсвези, обслуживание и ремонт транспортного радиозлектронного оборудования (ЭКЗАМЕН)",
+    "room": "1-30",
+    "uncertain": true
+   }
+  ]
+ }
+}
