@@ -68,6 +68,11 @@ def update(zameny=ZAMENY, archive=ARCHIVE, log=print):
         old = days.get(meta["date"])
         if old and {k: v for k, v in old.items() if k != "fetched_at"} == \
                 {k: v for k, v in rec.items() if k != "fetched_at"}:
+            for name in rec["images"]:
+                src, dst = zameny / name, archive / "img" / name
+                if src.is_file() and not dst.exists():
+                    compress_image(src, dst)
+                    log(f"архив: восстановлено изображение {name}")
             continue
         days[meta["date"]] = rec
         for name in rec["images"]:
