@@ -35,6 +35,25 @@ test('switching to week while next-day schedule is loading keeps those columns h
   h.pending[0]({}); await flush();
   assert.deepEqual(h.visible(), []);
 });
+test('Скрытые колонки не появляются после окончания старой загрузки', async () => {
+  const h = harness();
+  h.ctx.renderNext('old', {});
+  h.ctx.hideNext();
+  h.pending[0]({});
+  await flush();
+  assert.deepEqual(h.visible(), []);
+});
+test('Из двух запросов в одном представлении побеждает последний', async () => {
+  const h = harness();
+  h.ctx.renderNext('old', {});
+  h.ctx.renderNext('new', {});
+  h.pending[1]({});
+  await flush();
+  assert.equal(h.id('nextT').textContent, 'new:1');
+  h.pending[0]({});
+  await flush();
+  assert.equal(h.id('nextT').textContent, 'new:1');
+});
 test('a stale response for a day with no upcoming lessons cannot hide newer day columns', async () => {
   const h = harness();
   h.ctx.renderNext('old', {});

@@ -56,8 +56,10 @@ async function checkWideAspect(p, s, check) {
   await p.clock.setFixedTime(new Date(date + 'T11:00:00+03:00'));
   const groupIndex = read('data/groups/index.json');
   const groupFile = groupIndex.groups.find(g => g.group === group).file;
+  const published = new Set(read('data/zameny/index.json').days);
   const expected = expectedNextDates({ date, group, schedule: read('data/groups/' + groupFile),
-    bells: read('data/bells.json'), calendar: read('data/calendar.json'), validTo: groupIndex.valid_to, width: s.w, mobile: s.mob });
+    bells: read('data/bells.json'), calendar: read('data/calendar.json'), validTo: groupIndex.valid_to, width: s.w, mobile: s.mob,
+    getOrder: day => published.has(day) ? read('data/zameny/' + day + '.json') : null });
   await p.goto(URL + '?group=' + encodeURIComponent(group));
   await p.locator('#list .lesson, #list .empty').first().waitFor();
   await tab(p, 'week');
