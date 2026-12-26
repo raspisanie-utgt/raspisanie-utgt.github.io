@@ -2086,6 +2086,11 @@
     store(HOME_KEY, name || "");
     store(SECOND_KEY, state.secondGroup || "");
     store(HOME_YEAR_KEY, String(studyYearNow()));
+    if (state.group && state.data) {
+      var home = homeGroup();
+      roomSurvey.select(state.teacher || (home && home !== state.group) ? null : state.group);
+      roomSurvey.update(showingSavedSchedule() ? null : state.schedules[state.group], A.moscowNow().date, state.data);
+    }
   }
   function drawMyGroup() {
     var home = homeGroup(), second = secondGroup(), current = state.group;
@@ -2122,8 +2127,6 @@
       return;
     }
     drawMyGroup();
-    roomSurvey.select(state.group);
-    roomSurvey.update(showingSavedSchedule() ? null : state.schedules[state.group], A.moscowNow().date, state.data);
   });
   $("replaceFirst").addEventListener("click", function () {
     saveHomeGroup(state.group, secondGroup());
