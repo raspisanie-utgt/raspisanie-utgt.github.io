@@ -1,0 +1,453 @@
+{
+ "date": "2026-12-24",
+ "source": "https://utgt-pgups.ru/index.php?option=com_content&view=article&id=58",
+ "fetched_at": "2026-12-23T17:23+03:00",
+ "first_seen": "2026-12-23T17:23+03:00",
+ "updated_at": null,
+ "prev_all_changes": null,
+ "images": [
+  {
+   "url": "https://utgt-pgups.ru/images/24-12-2026.png",
+   "file": "2026-12-24-1.png",
+   "sha1": "6909b2397e6c1f760240ea7e3eba9b6f88fdc02d",
+   "table": [
+    24,
+    175,
+    624,
+    825,
+    651,
+    832
+   ]
+  }
+ ],
+ "title": "Четверг, 2-я неделя",
+ "po_raspisaniyu": false,
+ "ocr_ok": true,
+ "ocr_uncertain": false,
+ "ocr_group_doubt": false,
+ "week_doubt": false,
+ "groups_in_order": [
+  "11-А",
+  "11-В",
+  "11-Д",
+  "11-Л",
+  "11-П",
+  "11-С",
+  "21-А",
+  "21-Д",
+  "21-Л",
+  "21-П",
+  "21-С",
+  "31-А",
+  "31-Д",
+  "31-П",
+  "31-С",
+  "41-А",
+  "41-Д",
+  "41-П",
+  "41-С"
+ ],
+ "all_changes": {
+  "11-П": [
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-Д": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Физика",
+    "room": "1-30",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-А": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Математика",
+    "room": "1-8",
+    "uncertain": false
+   }
+  ],
+  "11-С": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Математика",
+    "room": "2-5",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "11-В": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Математика",
+    "room": "1-8",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "Иностранный язык (английский)",
+    "room": "2-15",
+    "uncertain": false
+   }
+  ],
+  "11-Л": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Физика",
+    "room": "2-5",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Математика",
+    "room": "1-8",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "21-П": [
+   {
+    "lessons": [],
+    "time": "10:40",
+    "subject": "Общий курс железных дорог (экзамен)",
+    "room": "2-12",
+    "uncertain": false
+   }
+  ],
+  "21-Д": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "День самоподготовки",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "21-А": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Электронная техника (консультация)",
+    "room": "1-30",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Электрические измерения",
+    "room": "1-14",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "21-С": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "День самоподготовки",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "21-Л": [
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Метрология, стандартизация и сертификация",
+    "room": "1-14",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     7,
+     8,
+     9
+    ],
+    "time": null,
+    "subject": "Электротехника",
+    "room": "1-14",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     10
+    ],
+    "time": null,
+    "subject": "Электротехника (консультация)",
+    "room": "1-14",
+    "uncertain": false
+   }
+  ],
+  "31-П": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "День самоподготовки",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "31-Д": [
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "МДК.01.01 Технология перевозочного процесса (по видам транспорта)",
+    "room": "1-15",
+    "uncertain": false
+   }
+  ],
+  "31-А": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "День самоподготовки",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "31-С": [
+   {
+    "lessons": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "МДК.03.01 Технология обслуживания и ремонта ТРО",
+    "room": "1-32",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6,
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "МДК.02.01 Монтаж и техническая эксплуатация линий связи",
+    "room": "1-32",
+    "uncertain": false
+   }
+  ],
+  "41-П": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "День самоподготовки",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "41-Д": [
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "МДК.03.02 Обеспечение грузовых перевозок (по видам транспорта)",
+    "room": "1-31",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "МДК.03.03 Перевозка грузов на особых условиях",
+    "room": "1-31",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6,
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "41-А": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "День самоподготовки",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "41-С": [
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Иностранный язык (английский)",
+    "room": "2-15",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ]
+ },
+ "checked_by_hand": "Сверено с изображением распоряжения №106 для всех 19 групп."
+}

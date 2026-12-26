@@ -42,7 +42,7 @@
 #nextUp .tt-group { color: inherit; padding-block: 4px; margin-block: -4px; }
 #nextUp > strong { display: block; font-size: 14px; margin-top: 6px; }
 #nextUp .rm { max-width: 100%; overflow-wrap: anywhere; }
-.tt-guess { display: inline-block; max-width: 100%; background: var(--warn-soft); color: var(--warn);
+.tt-guess { display: inline-block; max-width: 100%; background: var(--bg); color: var(--muted);
   border-radius: 6px; padding: 2px 6px; font-size: 12px; line-height: 1.25; font-weight: 600;
   margin: 3px 0 1px; vertical-align: middle; overflow-wrap: anywhere; white-space: normal; }
 .tt-walk { text-align: center; font-weight: 600; font-size: 14px; line-height: 1.4; padding: 6px 10px; border-radius: 10px; }

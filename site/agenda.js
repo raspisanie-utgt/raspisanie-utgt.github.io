@@ -198,9 +198,9 @@
 
     var cancelled = [], extra = [];
     changes.forEach(function (c, i) {
-      // строка со временем вместо урока («8-30»): в понедельник до первой пары — это «Разговоры о важном»
+      // строка со временем вместо урока: только начало «Разговоров о важном» в понедельник — урок 0
       // (урок 0) — меняем их кабинет или отменяем их, а не добавляем вторую карточку
-      if (!c.event && !c.lessons.length && c.time && wd === 1 && toMin(c.time) < toMin(bells.monday.pairs["1"][0])) {
+      if (!c.event && !c.lessons.length && c.time && wd === 1 && toMin(c.time) === toMin(bells.monday.razgovory[0])) {
         c = Object.assign({}, c, { lessons: [0] });
       }
       if (!c.lessons.length) {

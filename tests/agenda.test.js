@@ -279,3 +279,14 @@ test("сбой OCR: предварительный список, а не под�
   assert.ok(confirmed.includes("немецкий"));
   assert.ok(!confirmed.includes("Предварительный список"));
 });
+
+test("понедельник: отдельное занятие в 09:00 не превращается в Разговоры о важном в 08:30", () => {
+  const z = { changes: [
+    { lessons: [0], time: "08:30", subject: "Отменить", room: "", uncertain: false },
+    { lessons: [], time: "09:00", subject: "Общий курс железных дорог (ЭКЗАМЕН)", room: "2-12", uncertain: false }
+  ] };
+  const ag = A.build("2026-12-28", schedule, bells, z);
+  assert.equal(ag.items.find(x => x.subject.includes("ЭКЗАМЕН")).startText, "09:00");
+  assert.ok(!ag.items.some(x => x.startText === "08:30"));
+  assert.equal(ag.cancelled[0].subject, "Разговоры о важном");
+});

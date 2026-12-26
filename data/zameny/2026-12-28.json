@@ -1,0 +1,490 @@
+{
+ "date": "2026-12-28",
+ "source": "https://utgt-pgups.ru/index.php?option=com_content&view=article&id=58",
+ "fetched_at": "2026-12-26T12:09+03:00",
+ "first_seen": "2026-12-26T12:09+03:00",
+ "updated_at": null,
+ "prev_all_changes": null,
+ "images": [
+  {
+   "url": "https://utgt-pgups.ru/images/28_12_2026.png",
+   "file": "2026-12-28-1.png",
+   "sha1": "500c2eedd5149a2c7bc4b48a47262b790f1052c3",
+   "table": [
+    18,
+    113,
+    484,
+    724,
+    500,
+    735
+   ]
+  }
+ ],
+ "title": "Понедельник, 1-я неделя",
+ "po_raspisaniyu": false,
+ "ocr_ok": true,
+ "ocr_uncertain": false,
+ "ocr_group_doubt": false,
+ "week_doubt": false,
+ "groups_in_order": [
+  "11-А",
+  "11-В",
+  "11-Д",
+  "11-Л",
+  "11-П",
+  "11-С",
+  "21-А",
+  "21-Д",
+  "21-Л",
+  "21-П",
+  "21-С",
+  "31-А",
+  "31-Д",
+  "31-П",
+  "31-С",
+  "41-А",
+  "41-Д",
+  "41-С"
+ ],
+ "all_changes": {
+  "11-П": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   }
+  ],
+  "11-Д": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-А": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-С": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     9,
+     10
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-В": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Физика",
+    "room": "2-5",
+    "uncertain": false
+   }
+  ],
+  "11-Л": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Физика",
+    "room": "2-5",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "time": null,
+    "subject": "Русский язык",
+    "room": "2-18",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "21-П": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "Прикладная математика",
+    "room": "2-5",
+    "uncertain": false
+   }
+  ],
+  "21-Д": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "14:00",
+    "subject": "Транспортная система России (ЭКЗАМЕН)",
+    "room": "1-31",
+    "uncertain": false
+   }
+  ],
+  "21-А": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "Общий курс железных дорог (ЭКЗАМЕН)",
+    "room": "2-12",
+    "uncertain": false
+   }
+  ],
+  "21-С": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "14:00",
+    "subject": "МДК.01.01 Технология монтажа электронных устройств и систем (ЭКЗАМЕН)",
+    "room": "1-30",
+    "uncertain": false
+   }
+  ],
+  "21-Л": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "13:00",
+    "subject": "Общий курс железных дорог (ЭКЗАМЕН)",
+    "room": "2-12",
+    "uncertain": false
+   }
+  ],
+  "31-П": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "10:30",
+    "subject": "Техническая эксплуатация железных дорог и безопасность движения (ЭКЗАМЕН)",
+    "room": "1-28",
+    "uncertain": false
+   }
+  ],
+  "31-Д": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "МДК.02.02 Техническая эксплуатация железных дорог и безопасность движения (ЭКЗАМЕН)",
+    "room": "1-31",
+    "uncertain": false
+   }
+  ],
+  "31-А": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "14:00",
+    "subject": "Охрана труда (ЭКЗАМЕН)",
+    "room": "1-24",
+    "uncertain": false
+   }
+  ],
+  "31-С": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "МДК.03.01 Технология обслуживания и ремонта транспортного радиоэлектронного оборудования (ЭКЗАМЕН)",
+    "room": "1-32",
+    "uncertain": false
+   }
+  ],
+  "41-Д": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "МДК.03.01 Транспортно-экспедиционная деятельность (по видам транспорта) (ЭКЗАМЕН)",
+    "room": "1-31",
+    "uncertain": false
+   }
+  ],
+  "41-А": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "ПМ.02.ЭК Техническое обслуживание устройств систем СЦБ и ЖАТ (ЭКЗАМЕН)",
+    "room": "1-10",
+    "uncertain": false
+   }
+  ],
+  "41-С": [
+   {
+    "lessons": [
+     0
+    ],
+    "time": "08:30",
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [],
+    "time": "09:00",
+    "subject": "Охрана труда (ЭКЗАМЕН)",
+    "room": "1-24",
+    "uncertain": false
+   }
+  ]
+ },
+ "checked_by_hand": "2026-12-26 — сверено с оригиналом распоряжения № 109 от 26.12.2026, исправлены группы, номера уроков, время, дисциплины и кабинеты."
+}

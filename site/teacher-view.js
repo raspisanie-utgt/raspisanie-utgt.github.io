@@ -23,10 +23,10 @@
     return '<button type="button" data-tt="' + action + '" ' + (attr || "") + '>' + (glyph ? icon(glyph) : "") + label + "</button>";
   }
   function guess(it) {
-    return it.guessed ? '<span class="tt-guess" title="По обычному расписанию группы. В распоряжении фамилия не указана.">Преподаватель не подтверждён</span>' : "";
+    return it.guessed ? '<span class="tt-guess" title="В распоряжении фамилии нет. Преподаватель определён по обычному расписанию группы.">Предположительно</span>' : "";
   }
   function status(x) {
-    return [x.guessed ? "Преподаватель не подтверждён" : "", x.maybeCancel ? "Возможна отмена" :
+    return [x.guessed ? "Фамилия из обычного расписания" : "", x.maybeCancel ? "Возможна отмена" :
       x.uncertain || x.overlapTime ? "Сверить с распоряжением" : x.changed ? "Замена" : ""].filter(Boolean).join(" · ");
   }
   function range(date) {
