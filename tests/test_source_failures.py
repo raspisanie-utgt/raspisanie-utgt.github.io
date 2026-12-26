@@ -28,6 +28,7 @@ def test_official_source_failure_keeps_saved_data(failure, message, tmp_path, mo
 
     monkeypatch.setattr(sys, "argv", ["update"])
     monkeypatch.setattr(vk_zamena, "process_incoming", lambda: called.append("ВК"))
+    monkeypatch.setattr(scraper, "apply_saved_reviews", lambda: None)
     monkeypatch.setattr(requests.Session, "get", get)
     monkeypatch.setattr(requests, "get", get)
     old_news = tmp_path / "news.json"

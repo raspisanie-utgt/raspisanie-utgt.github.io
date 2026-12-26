@@ -17,7 +17,7 @@ def test_photo_header_requires_two_complete_readings(monkeypatch):
 
 
 def test_small_rotation_recovers_full_real_grid():
-    image = Image.open(Path(__file__).parent / 'fixtures/27.10.2026.png').convert('L')
+    image = Image.open(Path(__file__).parent / 'fixtures/zameny/2026-10-27-1.png').convert('L')
     original, _, rows, columns, angle = scraper._recover_grid(image)
     assert angle == 0
     assert np.array_equal(np.asarray(original), np.asarray(image))

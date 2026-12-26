@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 import scraper
+import vk_zamena
 
 FIX = Path(__file__).parent / "fixtures"
 needs_tesseract = pytest.mark.skipif(shutil.which("tesseract") is None, reason="нет tesseract")
@@ -64,12 +65,14 @@ def test_parse_lessons(text, expected):
 
 
 # Что на картинках на самом деле (проверено глазами)
+ORDER_19 = "zameny/2026-10-19-1.png"
+ORDER_27 = "zameny/2026-10-27-1.png"
 EXPECTED_11A = {
-    "27.10.2026.png": [],
+    ORDER_27: [],
     "26.10.2026.png": [([0], "Разговоры о важном", "1-25")],
     "24.10.2026.png": [([1, 2], "Математика", "1-8"), ([5, 6], "Химия", "2-7"), ([7, 8], "Биология", "2-7")],
     "23.10.2026.png": [([7, 8], "География", "2-7")],
-    "19.10.2026.png": [([0], "Разговоры о важном", "1-25"), ([7, 8], "Физика", "2-5")],
+    ORDER_19: [([0], "Разговоры о важном", "1-25"), ([7, 8], "Физика", "2-5")],
 }
 
 
@@ -81,14 +84,14 @@ def test_ocr_finds_11A(name):
     got = [(c["lessons"], c["subject"], c["room"]) for c in scraper.group_changes(t, "11-А")]
     assert got == EXPECTED_11A[name]
     assert not any(r["uncertain"] for r in t["rows"])
-    if name == "19.10.2026.png":
+    if name == ORDER_19:
         assert any(r["lessons"] == [7, 8] and r["subject"] == "География"
                    for r in scraper.group_changes(t, "11-Д"))
 
 
 @needs_tesseract
 def test_ocr_reads_all_groups_27_10():
-    t = scraper.ocr_table(FIX / "27.10.2026.png", scraper.subject_vocab())
+    t = scraper.ocr_table(FIX / ORDER_27, scraper.subject_vocab())
     groups = []
     for r in t["rows"]:
         if not groups or groups[-1] != r["group"]:
@@ -191,7 +194,7 @@ def test_process_block_po_raspisaniyu(tmp_path):
 
 @needs_tesseract
 def test_all_group_changes_27_10():
-    t = scraper.ocr_table(FIX / "27.10.2026.png", scraper.subject_vocab())
+    t = scraper.ocr_table(FIX / ORDER_27, scraper.subject_vocab())
     allc = scraper.all_group_changes([t])
     assert {g: len(v) for g, v in allc.items()} == {
         "11-В": 1, "11-Л": 1, "21-Д": 1, "21-С": 1, "31-Д": 1, "41-П": 2, "41-А": 1, "41-С": 4}
@@ -275,7 +278,7 @@ def test_parse_page_merges_same_date_and_skips_bad_date():
         ("2026-11-03", "ochnoe", ["a.png", "b.png"]), ("2026-11-03", "zaochnoe", ["z.png"])]
 
 
-def test_one_broken_day_does_not_stop_others(monkeypatch, capsys):
+def test_one_broken_day_does_not_stop_others(tmp_path, monkeypatch, capsys):
     """Ошибка в одном дне (битая картинка) — остальные дни разбираются, индекс пишется всегда, а сбой виден."""
     html = """<div itemprop="articleBody"><p>на 3 ноября 2026 года очное</p><img src="/x/1.png">
       <p>на 4 ноября 2026 года очное</p><img src="/x/2.png"></div>"""
@@ -286,13 +289,14 @@ def test_one_broken_day_does_not_stop_others(monkeypatch, capsys):
         done.append(block["date"])
     monkeypatch.setattr(scraper, "process_block", fake)
     monkeypatch.setattr(scraper, "write_index", lambda *a, **k: index.append(1))
-    p = FIX / "_tmp_page.html"
+    monkeypatch.setattr(scraper, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(vk_zamena, "process_incoming", lambda: None)
+    monkeypatch.setattr(scraper, "apply_saved_reviews", lambda: None)
+    monkeypatch.setattr(scraper, "fix_week_anchor", lambda: None)
+    p = tmp_path / "page.html"
     p.write_text(html, encoding="utf-8")
-    try:
-        monkeypatch.setattr(sys, "argv", ["scraper.py", "--html", str(p)])
-        assert scraper.main() == 1  # сбой виден (health считает), но второй день всё равно разобран
-    finally:
-        p.unlink()
+    monkeypatch.setattr(sys, "argv", ["scraper.py", "--html", str(p)])
+    assert scraper.main() == 1  # сбой виден (health считает), но второй день всё равно разобран
     assert done == ["2026-11-04"] and index == [1]
     assert "ОШИБКА 2026-11-03" in capsys.readouterr().err
 
@@ -310,8 +314,8 @@ def test_table_continues_on_second_image(tmp_path):
     """Таблица на двух картинках, на второй нет шапки «группа / урок» — строки второй тоже читаются."""
     from PIL import Image
     import numpy as np
-    im = Image.open(FIX / "27.10.2026.png").convert("L")
-    full = scraper.ocr_table(FIX / "27.10.2026.png", scraper.subject_vocab())
+    im = Image.open(FIX / ORDER_27).convert("L")
+    full = scraper.ocr_table(FIX / ORDER_27, scraper.subject_vocab())
     hl = [(s + e) // 2 for s, e in scraper._runs((np.array(im) < 128).mean(1) > 0.5)]
     cut = hl[-5]  # граница строки: последние 4 строки — на вторую картинку
     im.crop((0, 0, im.width, cut + 2)).save(tmp_path / "a.png")
