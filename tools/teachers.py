@@ -119,11 +119,12 @@ def main():
         source = pdf_url()
         r = requests.get(source, timeout=120, headers=UA)
         r.raise_for_status()
-        tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
-        tmp.write(r.content)
-        tmp.close()
-        args.pdf = tmp.name
-    full = full_names(args.pdf)
+        with tempfile.TemporaryDirectory(prefix="utgt-teachers-") as tmp:
+            pdf_path = Path(tmp) / "teachers.pdf"
+            pdf_path.write_bytes(r.content)
+            full = full_names(pdf_path)
+    else:
+        full = full_names(args.pdf)
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     if old.get("teachers") and len(full) < 0.8 * len(old["teachers"]):
         # PDF сменил вид или взяли не тот файл: не затираем хороший список пустым (сайт показал бы сокращения)

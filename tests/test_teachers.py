@@ -52,3 +52,35 @@ def test_manual_teacher_survives_automatic_update():
     # и в data/teachers.json то же имя, что и в ручном файле
     live = json.loads((ROOT / "data" / "teachers.json").read_text(encoding="utf-8"))["by_short"]
     assert live["Топчий О.В."] == manual["Топчий О.В."]
+
+
+def test_downloaded_teacher_pdf_is_cleaned(tmp_path, monkeypatch):
+    """The downloaded PDF is temporary, even if parsing raises."""
+    from types import SimpleNamespace
+    import pytest
+    monkeypatch.setattr(T.tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(T, "pdf_url", lambda: "https://example.test/teachers.pdf")
+    monkeypatch.setattr(T.requests, "get", lambda *a, **k: SimpleNamespace(
+        content=PDF.read_bytes(), raise_for_status=lambda: None))
+    monkeypatch.setattr(T, "OUT", tmp_path / "teachers.json")
+    monkeypatch.setattr(sys, "argv", ["teachers.py"])
+    assert T.main() == 0
+    assert json.loads(T.OUT.read_text(encoding="utf-8"))["teachers"] == T.full_names(PDF)
+    assert list(tmp_path.iterdir()) == [T.OUT]
+    # Simulate parser failure after it has opened the downloaded file.
+    def invalid(path):
+        assert Path(path).read_bytes() == PDF.read_bytes()
+        raise ValueError("invalid test PDF")
+    monkeypatch.setattr(T, "full_names", invalid)
+    with pytest.raises(ValueError, match="invalid test PDF"):
+        T.main()
+    assert list(tmp_path.iterdir()) == [T.OUT]
+
+
+def test_local_teacher_pdf_is_not_removed(tmp_path, monkeypatch):
+    local = tmp_path / "local.pdf"
+    local.write_bytes(PDF.read_bytes())
+    monkeypatch.setattr(T, "OUT", tmp_path / "teachers.json")
+    monkeypatch.setattr(sys, "argv", ["teachers.py", "--pdf", str(local)])
+    assert T.main() == 0
+    assert local.read_bytes() == PDF.read_bytes()
