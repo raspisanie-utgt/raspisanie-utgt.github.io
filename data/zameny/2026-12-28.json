@@ -1,0 +1,452 @@
+{
+ "date": "2026-12-28",
+ "source": "https://utgt-pgups.ru/index.php?option=com_content&view=article&id=58",
+ "fetched_at": "2026-12-26T12:09+03:00",
+ "first_seen": "2026-12-26T12:09+03:00",
+ "updated_at": null,
+ "prev_all_changes": null,
+ "images": [
+  {
+   "url": "https://utgt-pgups.ru/images/28_12_2026.png",
+   "file": "2026-12-28-1.png",
+   "sha1": "500c2eedd5149a2c7bc4b48a47262b790f1052c3",
+   "table": [
+    18,
+    113,
+    484,
+    724,
+    500,
+    735
+   ]
+  }
+ ],
+ "title": "ПНоведельник, 1-я неделя",
+ "po_raspisaniyu": false,
+ "ocr_ok": true,
+ "ocr_uncertain": true,
+ "ocr_group_doubt": true,
+ "week_doubt": false,
+ "groups_in_order": [
+  "11--",
+  "11-2",
+  "11-А",
+  "11-В",
+  "11-Д",
+  "11-Л",
+  "21--",
+  "21-1",
+  "21-А",
+  "21-Д",
+  "21-Л",
+  "21-С",
+  "41-А",
+  "41-Д",
+  "41-С"
+ ],
+ "all_changes": {
+  "11-2": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-15",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     5
+    ],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   }
+  ],
+  "11-Д": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     1
+    ],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "01:19",
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": false
+   }
+  ],
+  "11-А": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "РУсСкии ВЫХ",
+    "room": "2-15",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     3,
+     4
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "time": null,
+    "subject": "РУсСкии ВЫХ",
+    "room": "2-15",
+    "uncertain": true
+   }
+  ],
+  "11--": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     1
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     10
+    ],
+    "time": null,
+    "subject": "РУсСкии ВЫХ",
+    "room": "2-15",
+    "uncertain": true
+   }
+  ],
+  "11-В": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": false
+   },
+   {
+    "lessons": [
+     5
+    ],
+    "time": null,
+    "subject": "тИЗИЗа",
+    "room": "2-5",
+    "uncertain": true
+   }
+  ],
+  "11-Л": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     1,
+     2
+    ],
+    "time": null,
+    "subject": "ФРУИЗИУЗ",
+    "room": "2-5",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     5
+    ],
+    "time": null,
+    "subject": "РУсСкии ВЫХ",
+    "room": "2-15",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time": null,
+    "subject": "Литература",
+    "room": "2-18",
+    "uncertain": true
+   }
+  ],
+  "21-1": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "99:99",
+    "subject": "Прикладная математика",
+    "room": "2-5",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "10:30",
+    "subject": "1ехничесзая зээсплуатация железных дороги ее пасность ДБИЖЕНИЕ (ЭКЗАМЕН)",
+    "room": "1-25",
+    "uncertain": true
+   }
+  ],
+  "21-Д": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "14:59",
+    "subject": "Транспортная система России",
+    "room": "1-31",
+    "uncertain": false
+   }
+  ],
+  "21-А": [
+   {
+    "lessons": [
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "99:99",
+    "subject": "Зещии курс железных дорог 2АзАМЕН)",
+    "room": "2-12",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     4
+    ],
+    "time": null,
+    "subject": "МДК.02.02 Техническая эксплуатация железных дорог и безопасность движения",
+    "room": "1-21",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "14:00",
+    "subject": "эхрана труда ЭАЗАМЕН)",
+    "room": "1-24",
+    "uncertain": true
+   }
+  ],
+  "21-С": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "14:00",
+    "subject": "МДК.01.01 Технология монтажа электронных устройств и систем",
+    "room": "1-29",
+    "uncertain": true
+   }
+  ],
+  "21-Л": [
+   {
+    "lessons": [
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [],
+    "time": "15:00",
+    "subject": "Фешии курс железных дорог эАзАМЕН)",
+    "room": "2-14",
+    "uncertain": true
+   }
+  ],
+  "21--": [
+   {
+    "lessons": [
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     4
+    ],
+    "time": null,
+    "subject": "5145.95.01 сехнология оослуживания и ремонта транспортного радиозлехтронного оборудования (ЭКЗАМЕН)",
+    "room": "1-24",
+    "uncertain": true
+   }
+  ],
+  "41-Д": [
+   {
+    "lessons": [
+     2
+    ],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     4
+    ],
+    "time": null,
+    "subject": "МДК.03.01 Транспортно-экспедиционная деятельность (по видам транспорта)",
+    "room": "1-31",
+    "uncertain": true
+   }
+  ],
+  "41-А": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Этизнить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     4
+    ],
+    "time": null,
+    "subject": "8.02.25 1эхничесхое оослужидание устроистБ систем .ць и ЖАГЭКЗАМЕН)",
+    "room": "1-10",
+    "uncertain": true
+   }
+  ],
+  "41-С": [
+   {
+    "lessons": [],
+    "time": null,
+    "subject": "Отменить",
+    "room": "",
+    "uncertain": true
+   },
+   {
+    "lessons": [
+     9
+    ],
+    "time": null,
+    "subject": "эхрана труда э`5АМЕН)",
+    "room": "1-24",
+    "uncertain": true
+   }
+  ]
+ }
+}
