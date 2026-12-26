@@ -13,6 +13,39 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
+LOCAL_ONLY = ("*.tmp", "*.bak", "*.log", "*.orig", "*.rej", "*.swp", "*~", "Thumbs.db",
+              "desktop.ini", ".DS_Store", ".env", ".env.*", ".dev.vars*", ".wrangler",
+              ".git", ".venv", "__pycache__", "*.py[cod]", ".pytest_cache", ".coverage",
+              "node_modules", "playwright-report", "test-results", "_proverka", "_preview", "_site")
+
+
+def write_asset(path, text):
+    # Версия ресурса зависит от его байтов. В Windows пишем те же LF, что в GitHub Actions.
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def copy_asset(src, dst):
+    path = Path(src)
+    if path.suffix in {".js", ".css", ".html", ".txt", ".xml", ".webmanifest"}:
+        write_asset(Path(dst), path.read_text(encoding="utf-8"))
+        return dst
+    return shutil.copy2(src, dst)
+
+
+def cache_version(site):
+    """Версия исходников сайта и долгоживущих данных до упаковки. Новости и замены обновляются отдельно."""
+    digest = hashlib.sha1()
+    for f in sorted(site.rglob("*"), key=lambda p: p.as_posix()):
+        if f.is_file() and f.name != "sw.js":
+            digest.update(f.name.encode())
+            digest.update(f.read_bytes())
+    digest.update((site / "sw.js").read_bytes())
+    for name in ("data/teachers.json", "data/rooms.json", "data/info.json"):
+        p = ROOT / name
+        if p.exists():
+            digest.update(name.encode())
+            digest.update(p.read_bytes().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()[:10]
 
 
 def bust_cache(out):
@@ -25,7 +58,7 @@ def bust_cache(out):
     for page in out.glob("*.html"):
         html = page.read_text(encoding="utf-8")
         html = re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', versioned, html)
-        page.write_text(html, encoding="utf-8")
+        write_asset(page, html)
 
 
 def minify_json(data_dir):
@@ -53,17 +86,16 @@ def minify_assets(out):
         print("rjsmin/rcssmin не установлены — скрипты и стили без сжатия")
         return
     for f in out.glob("*.js"):
-        f.write_text(rjsmin.jsmin(f.read_text(encoding="utf-8")), encoding="utf-8")
+        write_asset(f, rjsmin.jsmin(f.read_text(encoding="utf-8")))
     for f in out.glob("*.css"):
-        f.write_text(rcssmin.cssmin(f.read_text(encoding="utf-8")), encoding="utf-8")
+        write_asset(f, rcssmin.cssmin(f.read_text(encoding="utf-8")))
 
 
 def bundle_winter(out):
     """Загружаем все части оформления одним запросом после показа расписания."""
     parts = ("appearance-rules", "snow", "appearance-renderer", "whiteout", "winter", "appearance")
     scripts = [out / (name + ".js") for name in parts]
-    (out / "winter-effects.js").write_text(
-        "\n;\n".join(f.read_text(encoding="utf-8") for f in scripts), encoding="utf-8")
+    write_asset(out / "winter-effects.js", "\n;\n".join(f.read_text(encoding="utf-8") for f in scripts))
     for f in scripts:
         f.unlink()  # только копии в _site, модули в site/ остаются для тестов
 
@@ -76,7 +108,7 @@ def bundle_snake(out):
         raise ValueError("Нет однозначного места для разметки змейки")
     markup = "<style>" + css.read_text(encoding="utf-8") + "</style>"
     markup += re.sub(r">\s+<", "><", html.read_text(encoding="utf-8").strip())
-    game.write_text(script.replace("SNAKE_MARKUP", json.dumps(markup, ensure_ascii=False)), encoding="utf-8")
+    write_asset(game, script.replace("SNAKE_MARKUP", json.dumps(markup, ensure_ascii=False)))
     # Это копии внутри каталога сборки. Обе уже включены в snake.js.
     css.unlink()
     html.unlink()
@@ -100,7 +132,7 @@ def inline_preload(out):
     html = page.read_text(encoding="utf-8")
     html = html.replace("__GROUP_FILES__", json.dumps(files, ensure_ascii=False, separators=(",", ":")))
     html = html.replace("__ZAMENY_DAYS__", json.dumps(days[-14:], separators=(",", ":")))
-    page.write_text(html, encoding="utf-8")
+    write_asset(page, html)
 
 
 def write_history(out_dir, recent=None):
@@ -147,7 +179,7 @@ def write_history(out_dir, recent=None):
                                       encoding="utf-8")
     img = ROOT / "data" / "archive" / "img"
     if img.exists():
-        shutil.copytree(img, out_dir / "img", dirs_exist_ok=True)
+        shutil.copytree(img, out_dir / "img", dirs_exist_ok=True, ignore=shutil.ignore_patterns(*LOCAL_ONLY))
     if refreshed:
         from tools.archive import compress_image
         (out_dir / "img").mkdir(exist_ok=True)
@@ -290,11 +322,12 @@ def merge_admin_events(data_dir):
 def build(out=ROOT / "_site", scrape_ok=True):
     if out.exists():
         shutil.rmtree(out)
-    shutil.copytree(ROOT / "site", out)
+    shutil.copytree(ROOT / "site", out, copy_function=copy_asset, ignore=shutil.ignore_patterns(*LOCAL_ONLY))
+    version = cache_version(out)
     # расписания всех групп: на сайте 11-А нужны для «где сейчас преподаватель»
     # архив замен сайту не нужен — он для запросов «что было тогда-то»
     shutil.copytree(ROOT / "data", out / "data",
-                    ignore=shutil.ignore_patterns("archive", "vk-incoming", "vk-review", "vk-results*.json"))
+                    ignore=shutil.ignore_patterns(*LOCAL_ONLY, "archive", "vk-incoming", "vk-review", "vk-results*.json"))
     zameny = out / "data" / "zameny"
     zameny.mkdir(exist_ok=True)
     if not (zameny / "index.json").exists():
@@ -312,23 +345,10 @@ def build(out=ROOT / "_site", scrape_ok=True):
     # змейка грузится из app.js по требованию — версия её файла вписывается туда же (до хэша самого app.js)
     snake = hashlib.sha1((out / "snake.js").read_bytes()).hexdigest()[:8]
     app = out / "app.js"
-    app.write_text(app.read_text(encoding="utf-8").replace("SNAKE_V", '"' + snake + '"'), encoding="utf-8")
+    write_asset(app, app.read_text(encoding="utf-8").replace("SNAKE_V", '"' + snake + '"'))
     bust_cache(out)
-    # версия кэша для работы без интернета: меняется только при изменении самого сайта (site/)
-    # и данных, которые телефон читает офлайн, — а не данных каждый час: иначе телефон при каждом
-    # заходе заново скачивал бы в фоне всё целиком (новости и замены берутся из сети и сохраняются
-    # при каждом открытии, а список преподавателей и кабинеты — надолго)
-    digest = hashlib.sha1()
-    for f in sorted((ROOT / "site").rglob("*")):
-        if f.is_file() and f.name != "sw.js":
-            digest.update(f.name.encode()); digest.update(f.read_bytes())
-    digest.update((ROOT / "site" / "sw.js").read_bytes())
-    for name in ("data/teachers.json", "data/rooms.json", "data/info.json"):
-        p = ROOT / name
-        if p.exists():
-            digest.update(name.encode()); digest.update(p.read_bytes())
     sw = out / "sw.js"
-    sw.write_text(sw.read_text(encoding="utf-8").replace("__BUILD__", digest.hexdigest()[:10]), encoding="utf-8")
+    write_asset(sw, sw.read_text(encoding="utf-8").replace("__BUILD__", version))
     status = {"checked_at": dt.datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="minutes"),
               "ok": scrape_ok}
     (out / "status.json").write_text(json.dumps(status), encoding="utf-8")

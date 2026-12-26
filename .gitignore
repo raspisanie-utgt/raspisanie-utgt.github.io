@@ -1,8 +1,31 @@
+# Локальная сборка и отчёты
 _site/
-__pycache__/
-.pytest_cache/
 _preview/
 _proverka/
+playwright-report/
+test-results/
+
+# Окружение разработки
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
 node_modules/
 .wrangler/
 .dev.vars*
+.env
+.env.*
+!.env.example
+
+# Промежуточные файлы при записи данных, журналы и копии редакторов
+*.tmp
+*.log
+*.bak
+*.orig
+*.rej
+*.swp
+*~
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,2 @@
+# Bash читает эти файлы и из рабочей копии Windows.
+*.sh text eol=lf
