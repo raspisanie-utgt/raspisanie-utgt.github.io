@@ -57,6 +57,7 @@ def test_normalize_group(text, expected):
     # дефис потерялся при чтении одними цифрами
     ("34", ([3, 4], None)), ("78", ([7, 8], None)), ("910", ([9, 10], None)), ("830", ([0], "08:30")),
     ("1450", ([], "14:50")), ("10", ([10], None)), ("4", ([4], None)),
+    ("14-00", ([], "14:00")), ("09–00", ([], "09:00")), ("9-10", ([9, 10], None)),
 ])
 def test_parse_lessons(text, expected):
     assert scraper.parse_lessons(text) == expected

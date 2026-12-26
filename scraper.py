@@ -243,8 +243,8 @@ def fix_digits(text):
 def parse_lessons(text):
     """'5-6' -> ([5, 6], None); '8-30' -> ([0], '08:30') ; '3' -> ([3], None).
     Дефис потерялся: '34' -> ([3, 4], None), '910' -> ([9, 10], None), '830' -> ([0], '08:30')."""
-    # 09:00 (иногда 09.00) иначе распадается на недопустимый диапазон 9–0.
-    clock = re.fullmatch(r"\s*(0?[89]|1[0-8])\s*[:.]\s*00\s*", text)
+    # В графе «урок» время экзамена пишут и как 09.00, и как 14-00.
+    clock = re.fullmatch(r"\s*(0?[89]|1[0-8])\s*[:.‐‑–—-]\s*00\s*", text)
     if clock:
         return [], f"{int(clock[1]):02d}:00"
     t = text.replace("—", "-").replace("–", "-").replace(":", "-")
@@ -321,6 +321,15 @@ def _same_language_slots(original, recovered):
 def snap_subject(text, vocab):
     if not text:
         return text, True
+    # При подборе похожего предмета нельзя терять пометку экзамена или менять код МДК.
+    if "экзам" in text.casefold():
+        exam = re.fullmatch(r"(.+?)\s*\(экзамен\)", text, re.I)
+        if exam:
+            subject = re.sub(r"^(МДК|ПМ)\s+(?=\d)", r"\1.", exam[1], flags=re.I)
+            exact = next((name for name in vocab if name.casefold() == subject.casefold()), None)
+            if exact and exact != CANCEL:
+                return exact + " (ЭКЗАМЕН)", True
+        return text, text in vocab
     # У длинного названия подбор по сходству незаметно отбрасывал «(КОНСУЛЬТАЦИЯ)».
     # Такую пометку проверяем по ячейке целиком, не подменяя её обычным занятием.
     if "консульт" in text.casefold():
@@ -628,6 +637,18 @@ def _small_table_header(image, columns, top, bottom):
     return True
 
 
+def _photo_table_header(image, columns, top, bottom):
+    """На фото ВК граница ячейки может срезать букву в слове «группа»."""
+    if len(columns) != 5 or not 17 <= bottom - top <= 42:
+        return False
+    box = (columns[0] + 1, top + 1, columns[-1] - 1, bottom - 2)
+    for scale in (2, 3):
+        text = _small_line(image, box, scale).casefold()
+        if not re.fullmatch(r"\s*группа\s*\|\s*урок\s*\|\s*[а-яё ]{8,60}\|\s*аудитория\s*", text):
+            return False
+    return True
+
+
 def _confirm_consultation(image, box, vocab, original):
     match = re.fullmatch(r"(.+?)\s*\{?\(\s*консульта[цп]ия\s*\)", original, re.I)
     if not match or match[1] == CANCEL or match[1] not in vocab or "/" in match[1]:
@@ -708,7 +729,8 @@ def _read_table(image, vocab, rooms, continued, alternate):
         # У очень мелкой сетки высота букв всего 8–10 точек. Оставляем весь
         # просвет между линиями и добавляем белое поле уже после увеличения.
         full = tiny and in_table
-        c = im.crop((x0 + 1, y0 + 1, x1, y1) if full
+        c = im.crop((x0 + 3, y0 + 2, x1 - 2, y1 - 2) if photo_header
+                    else (x0 + 1, y0 + 1, x1, y1) if full
                     else (x0 + 3, y0 + 2, x1 - 3, y1 - 1) if alternate and row_h < 24
                     else (x0 + 3, y0 + 3, x1 - 3, y1 - 3) if alternate
                     else (x0 + 2, y0 + 2, x1 - 1, y1 - 1))
@@ -727,7 +749,9 @@ def _read_table(image, vocab, rooms, continued, alternate):
         c = c.resize((c.width * k, c.height * k), Image.LANCZOS)
         if alternate:
             c = ImageOps.autocontrast(c)
-        if full:
+        if photo_header:
+            c = ImageOps.expand(c, border=16, fill=255)
+        elif full:
             c = ImageOps.expand(c, border=16 if alternate else 12, fill=255)
         elif pad or (alternate and psm == 7):  # белое поле вокруг мелких знаков
             c = ImageOps.expand(c, border=c.height // 2, fill=255)
@@ -745,6 +769,7 @@ def _read_table(image, vocab, rooms, continued, alternate):
 
     title, rows, in_table, group, group_doubt = "", [], continued, None, False
     compact_recovery = row_h <= 11
+    photo_header = False
     group_sure = True  # группа текущего блока прочитана уверенно — следующие строки блока наследуют это
     for y0, y1 in zip(hlines, hlines[1:]):
         if y1 - y0 < 8:
@@ -766,8 +791,11 @@ def _read_table(image, vocab, rooms, continued, alternate):
             header_crop = header_crop.resize((header_crop.width * scale, header_crop.height * scale), Image.LANCZOS)
             lesson_header = _tesseract(header_crop, 7).lower()
             header = header or "урок" in lesson_header
-        if not in_table and not header and y0 in hlines[:6] and row_h <= 16:
-            header = _small_table_header(im, vlines, y0, y1)
+        if not in_table and not header and y0 in hlines[:6]:
+            if row_h <= 16:
+                header = _small_table_header(im, vlines, y0, y1)
+            elif "урок" in joined and "аудитор" in joined:
+                header = photo_header = _photo_table_header(im, vlines, y0, y1)
             compact_recovery |= header
         if header and not in_table and row_h <= 16:
             pos = hlines.index(y0)
@@ -828,6 +856,14 @@ def _read_table(image, vocab, rooms, continued, alternate):
         parsed = [(tuple(l), t) for l, t in map(parse_lessons, lesson_reads)]
         got = [p for p in parsed if p[0] or p[1]]
         best, lessons_sure = _vote(got)
+        if photo_header and best and best[1] and len(set(got)) > 1:
+            # На размытом фото точки и нули сливаются. Показываем кандидата,
+            # но расхождение во времени всегда требует сверки с оригиналом.
+            if parsed[1] == parsed[2] and parsed[1][1]:
+                small = cell(vlines[1], vlines[2], y0, y1, 7, 2)[0]
+                if parse_lessons(small)[1] == parsed[1][1]:
+                    best = parsed[1]
+            lessons_sure = False
         if len(got) < VOTE_SHARE * len(parsed):
             lessons_sure = False  # большинство чтений вообще ничего не прочитало — одно чтение не доказательство
         lessons, time = (list(best[0]), best[1]) if best else ([], None)
@@ -875,7 +911,7 @@ def _read_table(image, vocab, rooms, continued, alternate):
             confirmed = _confirm_consultation(im, (vlines[2], y0, vlines[3], y1), vocab, subject)
             if confirmed:
                 subject, s_ok = confirmed, True
-        elif not s_ok:
+        elif not s_ok and "экзам" not in subject.casefold():
             confirmed = _reread_legacy_subject(im, (vlines[2], y0, vlines[3], y1), vocab, original=subject)
             if not confirmed and row_h <= 16:
                 confirmed = _compact_subject(im, (vlines[2], y0, vlines[3], y1), vocab, raw[2])

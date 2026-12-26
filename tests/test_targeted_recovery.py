@@ -7,6 +7,15 @@ from tools.generate_vk_ocr_cases import targeted_rows
 
 
 VOCAB = ['Иностранный язык (английский)', 'Иностранный язык (немецкий)', 'Химия', 'Физика']
+
+
+def test_exam_suffix_is_kept_and_cannot_change_a_course_code():
+    subject = "МДК.03.01 Контроль технического состояния и устройств железнодорожного пути"
+    exam = subject.replace("МДК.", "МДК ") + " (ЭКЗАМЕН)"
+    assert scraper.snap_subject(exam, [subject]) == (subject + " (ЭКЗАМЕН)", True)
+    for text in [exam.replace("03.01", "03.02"), exam.replace("ЭКЗАМЕН", "ЭКЗАМЕН?"),
+                 "Квалификационный экзамен: " + subject, "Отменить (ЭКЗАМЕН)"]:
+        assert scraper.snap_subject(text, [subject, "Отменить"]) == (text, False)
 PAIR = 'Иностранный язык (английский) / Иностранный язык (немецкий)'
 
 

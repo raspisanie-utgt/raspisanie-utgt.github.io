@@ -8,6 +8,14 @@ from PIL import Image
 import scraper
 
 
+def test_photo_header_requires_two_complete_readings(monkeypatch):
+    correct = "группа | урок | наименование лисциилины | аудитория"
+    for other in (correct, "группа | урок | математика | 2-15", "11-С | 3-6 | отменить |", ""):
+        reads = iter([correct, other])
+        monkeypatch.setattr(scraper, "_small_line", lambda *args: next(reads))
+        assert scraper._photo_table_header(None, [1, 21, 41, 101, 121], 4, 29) == (other == correct)
+
+
 def test_small_rotation_recovers_full_real_grid():
     image = Image.open(Path(__file__).parent / 'fixtures/27.10.2026.png').convert('L')
     original, _, rows, columns, angle = scraper._recover_grid(image)
