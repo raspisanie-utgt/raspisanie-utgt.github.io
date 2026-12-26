@@ -103,26 +103,56 @@ def inline_preload(out):
     page.write_text(html, encoding="utf-8")
 
 
-def write_history(out_dir):
+def write_history(out_dir, recent=None):
     """История замен из вечного архива (data/archive) -> data/history/all.json: все распоряжения
     по дням, от новых к старым, по всем группам; картинки — сжатые копии из архива."""
     import gzip
     days = {}
     for p in sorted((ROOT / "data" / "archive").glob("????-??.json.gz")):
         days.update(json.loads(gzip.decompress(p.read_bytes()).decode("utf-8")))
+    # Сборка может идти без шага архивации. Показываем сверенную версию и её
+    # оригинал вместе, не перезаписывая месячный архив или более свежие даты.
+    refreshed = set()
+    if recent is not None:
+        from scraper import matching_originals
+        from tools.archive import record
+        for path in recent.glob("????-??-??.json"):
+            meta = json.loads(path.read_text(encoding="utf-8"))
+            if not meta.get("checked_by_hand") or meta.get("date") != path.stem:
+                continue
+            rec = record(meta)
+            old = days.get(path.stem, {})
+            changed = any(old.get(k) != v for k, v in rec.items() if k != "fetched_at")
+            if changed and matching_originals(recent, meta.get("images") or []):
+                days[path.stem] = rec
+                refreshed.update(rec["images"])
     out_dir.mkdir(parents=True, exist_ok=True)
     hist = []
     for date in sorted(days, reverse=True):
         d = days[date]
         groups = {g: [{k: r.get(k) for k in ("lessons", "time", "subject", "room", "uncertain")} for r in rows]
                   for g, rows in (d.get("all_changes") or {}).items() if rows}
+        quality = "read"
+        if d.get("retained_previous") or (not d.get("po_raspisaniyu") and (not d.get("ocr_ok") or not groups)):
+            # Rows retained for recovery belong to an older version of the order.
+            groups, quality = {}, "failed"
+        elif ("?" in groups or any(d.get(k) for k in ("ocr_uncertain", "week_doubt", "ocr_group_doubt", "manual_outdated"))
+              or any(r["uncertain"] for rows in groups.values() for r in rows)):
+            quality = "check"
+        elif d.get("checked_by_hand"):
+            quality = "reviewed"
         hist.append({"date": date, "title": d.get("title") or "", "po_raspisaniyu": bool(d.get("po_raspisaniyu")),
-                     "images": d.get("images") or [], "groups": groups})
+                     "images": d.get("images") or [], "groups": groups, "quality": quality})
     (out_dir / "all.json").write_text(json.dumps({"days": hist}, ensure_ascii=False, separators=(",", ":")),
                                       encoding="utf-8")
     img = ROOT / "data" / "archive" / "img"
     if img.exists():
         shutil.copytree(img, out_dir / "img", dirs_exist_ok=True)
+    if refreshed:
+        from tools.archive import compress_image
+        (out_dir / "img").mkdir(exist_ok=True)
+        for name in refreshed:
+            compress_image(recent / name, out_dir / "img" / name)
 
 
 def merge_admin_events(data_dir):
@@ -269,8 +299,10 @@ def build(out=ROOT / "_site", scrape_ok=True):
     zameny.mkdir(exist_ok=True)
     if not (zameny / "index.json").exists():
         (zameny / "index.json").write_text('{"days": []}', encoding="utf-8")
+    from scraper import apply_saved_reviews
+    apply_saved_reviews(zameny, out / "data" / "zameny_popravki.json")
+    write_history(out / "data" / "history", zameny)
     merge_admin_events(out / "data")
-    write_history(out / "data" / "history")
     minify_json(out / "data")
     webp_images(out / "data" / "zameny")
     inline_preload(out)

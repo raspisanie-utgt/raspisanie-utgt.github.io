@@ -20,7 +20,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE = ROOT / "data" / "health.json"
-LIMIT = 3  # проверка идёт раз в час (и по сигналу сторожа): 3 неудачи подряд ≈ 3 часа
+LIMIT = 3  # Считаем запуски, в том числе по сигналу сторожа.
 LABEL = "сбой"
 TITLE = "Сайт не может прочитать данные с сайта техникума"
 CHECKS = {"setup": "установка программ (tesseract)", "scrape": "замены", "news": "новости"}
@@ -57,11 +57,11 @@ class Repo:
     def _url(self, path):
         return f"https://api.github.com/repos/{self.repo}/{path}"
 
-    def open_issue(self, body, assignee):
+    def open_issue(self, body, assignee, title=TITLE):
         r = requests.post(self._url("labels"), headers=self.h, json={"name": LABEL, "color": "b3261e"}, timeout=30)
         if r.status_code not in (201, 422):
             r.raise_for_status()
-        data = {"title": TITLE, "body": body, "labels": [LABEL]}
+        data = {"title": title, "body": body, "labels": [LABEL]}
         if assignee:
             data["assignees"] = [assignee]
         r = requests.post(self._url("issues"), headers=self.h, json=data, timeout=30)
@@ -81,6 +81,29 @@ class Repo:
                           json={"body": comment}, timeout=30).raise_for_status()
             requests.patch(self._url(f"issues/{issue['number']}"), headers=self.h,
                            json={"state": "closed", "state_reason": "completed"}, timeout=30).raise_for_status()
+
+
+def failure_message(state, run, ocr_dates=""):
+    count = state["failures"]
+    start = state["since"]
+    try:
+        start = dt.datetime.fromisoformat(start).strftime("%d.%m.%Y в %H:%M")
+    except ValueError:
+        pass  # Не теряем само уведомление из-за формата старой метки времени.
+    title = TITLE
+    summary = f"Неудачных проверок подряд — {count}. Первый сбой {start} МСК."
+    try:
+        dates = ", ".join(dt.date.fromisoformat(d).strftime("%d.%m.%Y") for d in (ocr_dates or "").split(",") if d)
+    except ValueError:
+        dates = ""
+    if state["failing"] == ["scrape"] and dates:
+        title = f"Нужно сверить замены на {dates}"
+        detail = (f"Распоряжение на **{dates}** загружено, но таблица не распознана полностью. "
+                  "Сверьте замены с оригиналом и проверьте кабинеты и отмены.")
+    else:
+        what = ", ".join(CHECKS[k] for k in state["failing"])
+        detail = f"Не удалось обновить **{what}**. На сайте остаются последние сохранённые данные."
+    return title, f"{summary}\n\n{detail}\n\n[Журнал проверок]({run})\n\nПосле успешной проверки задача закроется сама."
 
 
 def main():
@@ -112,12 +135,8 @@ def main():
         repo = Repo(os.environ["GITHUB_TOKEN"], os.environ["GITHUB_REPOSITORY"])
         run = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GITHUB_REPOSITORY']}/actions"
         if action == "open":
-            what = ", ".join(CHECKS[k] for k in new["failing"])
-            n = repo.open_issue(
-                f"Автопроверка {new['failures']} раз подряд не смогла получить: **{what}** (с {new['since']} МСК).\n\n"
-                f"Сайт показывает последние сохранённые данные. Возможные причины: сайт техникума недоступен "
-                f"или у него поменялась вёрстка. Логи: {run}\n\n"
-                f"Задача закроется сама, когда проверка снова пройдёт.", os.environ.get("HEALTH_ASSIGNEE"))
+            title, body = failure_message(new, run, os.environ.get("SCRAPE_OCR_DATES"))
+            n = repo.open_issue(body, os.environ.get("HEALTH_ASSIGNEE"), title)
             print(f"открыта задача #{n}")
         else:
             repo.close_issues(f"Проверка снова проходит ({new['last_check']} МСК).")

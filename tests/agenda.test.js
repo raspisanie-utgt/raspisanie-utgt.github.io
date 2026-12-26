@@ -26,6 +26,73 @@ test("Проверенный день самоподготовки заменя�
 });
 const brief = (ag) => ag.items.map((i) => `${i.startText}-${i.endText} ${i.subject} ${i.room}${i.changed ? " *" : ""}`);
 
+test("№100, 41-С: одно начало в 12:00, обычное время доступно, окончание не выдумывается", () => {
+  const subject = "Транспортная безопасность";
+  const base = { lessons: [3, 4], subject, room: "1-24", teacher: "Баева Н.В." };
+  const timetable = { days: { 4: [base, { ...base, lessons: [5, 6], subject: "Охрана труда" },
+    { ...base, lessons: [7, 8], subject: "МДК" }] } };
+  const point = { lessons: [], time: "12:00", subject, room: "1-24" };
+  const z = { ocr_ok: true, changes: [point, { lessons: [7, 8], subject: A.CANCEL }] };
+  const day = A.build("2026-12-17", timetable, bells, z);
+  assert.deepStrictEqual(day.items.map(i => i.subject), [subject, "Охрана труда"]);
+  const item = day.items[0];
+  assert.deepStrictEqual([item.startText, item.endText, item.teacher, item.room], ["12:00", "", base.teacher, "1-24"]);
+  assert.match(A.timeNotice(item), /10:40–12:10/);
+  assert.match(A.shortText(day, z), /12:00/);
+  assert.ok(!A.shortText(day, z).includes("12:45"));
+  assert.equal(day.cancelled[0].subject, "МДК");
+  assert.equal(A.markNow(day, 721).items[0].state, "started");
+  assert.ok(!A.manualEligible(item));
+  assert.equal(A.build("2026-12-17", timetable, bells).items[0].startText, "10:40");
+  for (const flag of ["load_failed", "retained_previous", "manual_outdated", "ocr_uncertain", "week_doubt", "ocr_group_doubt"]) {
+    const doubtful = A.build("2026-12-17", timetable, bells, { ...z, [flag]: true });
+    assert.equal(doubtful.items[0].startText, "10:40", flag);
+  }
+  for (const change of [{ room: "1-15" }, { room: "" }, { subject: "Консультация" },
+    { time: "12:10" }, { uncertain: true }, { event: { start: "12:00", end: "12:40" } }]) {
+    const other = A.build("2026-12-17", timetable, bells, { changes: [{ ...point, ...change }] });
+    assert.equal(other.items.length, 4, JSON.stringify(change));
+    assert.equal(other.items[0].startText, "10:40");
+  }
+});
+
+test("№99, 11-П: отмена 3–5 сохраняет урок 6, мероприятие в 14:00 не получает фиктивный интервал", () => {
+  const timetable = { days: { 3: [
+    { lessons: [3, 4], subject: "История", room: "2-10" },
+    { lessons: [5, 6], subject: "Физика", room: "2-5" }
+  ] } };
+  const day = A.build("2026-12-16", timetable, bells, { changes: [
+    { lessons: [3, 4, 5], subject: A.CANCEL },
+    { lessons: [], time: "14:00", subject: "Мероприятие", room: "1-34" },
+    { lessons: [7, 8], subject: "Физика", room: "2-5" }
+  ] });
+  assert.deepStrictEqual(day.items.map(i => i.lessons), [[6], [], [7, 8]]);
+  assert.deepStrictEqual(day.items.map(i => i.endText), ["14:20", "", "16:00"]);
+  assert.match(A.timeNotice(day.items[1]), /13:35–14:20/);
+  assert.equal(A.markNow(day, 845).items[1].state, "started");
+  assert.equal(A.markNow(day, 875).items[2].state, "now");
+});
+
+test("день самоподготовки снимает обычные пары только при однозначном распоряжении", () => {
+  const row = { subject: "День самоподготовки", lessons: [], time: null, room: "" };
+  const z = { changes: [row], ocr_ok: true };
+  const day = changes => A.groupDay("2026-10-26", schedule, bells, changes, null);
+  const ag = day(z);
+  assert.deepStrictEqual(ag.items, []);
+  assert.strictEqual(ag.off.reason, row.subject);
+  assert.match(A.shortText(ag, z), /День самоподготовки/);
+  const baseline = brief(day(null));
+  assert.ok(baseline.length > 0);
+  for (const extra of [{ ocr_ok: false }, { ocr_uncertain: true }, { load_failed: true },
+    { retained_previous: true }, { week_doubt: true }, { manual_outdated: true },
+    { ocr_group_doubt: true }, { po_raspisaniyu: true }, { changes: [{ ...row, uncertain: true }] },
+    { changes: [row, { ...row, subject: "Математика" }] }]) {
+    const unsafe = day({ ...z, ...extra });
+    assert.deepStrictEqual(brief(unsafe), baseline);
+    assert.ok(!unsafe.off);
+  }
+});
+
 test("понедельник 26.10 без замен", () => {
   assert.deepStrictEqual(brief(A.build("2026-10-26", schedule, bells, null)), [
     "08:30-09:15 Разговоры о важном ",
@@ -191,6 +258,16 @@ test("сбой OCR: предварительный список, а не под�
   const answer = A.shortText(ag, z);
   assert.ok(answer.startsWith("Актуальные замены не подтверждены. Предварительный список"));
   assert.ok(answer.includes("Математика"));
+  assert.match(A.shortText(ag, { load_failed: true }), /Не удалось загрузить замены/);
+  for (const flag of ["manual_outdated", "retained_previous", "ocr_uncertain"]) {
+    assert.ok(A.zamenaForGroup({ocr_ok:true, all_changes:{}, [flag]:true}, "11-А").ocr_uncertain);
+  }
+  const partial={ocr_ok:true,ocr_uncertain:true,all_changes:{"21-С":[{uncertain:true}]}};
+  assert.equal(A.zamenaForGroup(partial,"11-А").ocr_uncertain,false);
+  assert.equal(A.zamenaForGroup(partial,"21-С").ocr_uncertain,true);
+  assert.ok(A.zamenaForGroup({...partial,groups_in_order:["21-С","11-А"]},"11-А").ocr_uncertain);
+  assert.ok(A.zamenaForGroup({...partial,all_changes:{"11-А":[{uncertain:false}]}},"11-А").ocr_uncertain);
+  assert.equal(A.zamenaForGroup({ocr_ok:true,all_changes:{},groups_in_order:[],manual_corrections:{}},"11-А").ocr_uncertain,false);
   assert.ok(answer.includes("https://raspisanie-utgt.github.io/"));
   for (const bad of [z, {load_failed:true}, {ocr_ok:true, ocr_uncertain:true}]) {
     const empty = A.shortText({items:[], weekday:4}, bad);

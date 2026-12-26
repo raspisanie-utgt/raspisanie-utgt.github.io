@@ -248,6 +248,56 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
     P.push(...p.errs.map((x) => T + x)); await p.ctx.close();
   }
 
+  // Переключаем вёрстку в момент между выбором группы и ответом сервера.
+  // В воскресенье при первом показе нужно дождаться данных и выбрать понедельник.
+  for (const picker of [false, true]) await step('смена ширины при входе ' + (picker ? 'из списка' : 'по ссылке'), async () => {
+    const p = await page(b, { mob: false, now: false });
+    let release, requests = 0;
+    const waiting = new Promise(resolve => { release = resolve; });
+    try {
+      await p.clock.setFixedTime(new Date('2026-12-20T17:00:00+03:00'));
+      await p.route('**/data/groups/11a.json*', async route => {
+        requests++;
+        await waiting;
+        await route.continue();
+      });
+      await p.goto(URL + (picker ? '' : '?group=' + encodeURIComponent('11-А')), { waitUntil: 'domcontentloaded' });
+      if (picker) await p.click('#courses button[data-group="11-А"]');
+      await p.waitForFunction(() => localStorage.getItem('utgt-group') === '11-А');
+      await p.setViewportSize({ width: 1366, height: 800 });
+      await p.waitForFunction(() => document.documentElement.classList.contains('desk'));
+      release();
+      await p.waitForSelector('#list .lesson, #list .empty');
+      ok((await p.innerText('#title')).includes('21 декабря'), 'при смене ширины воскресенье вытеснило понедельник');
+      ok(requests === 1, 'при первом показе загружаем группу ' + requests + ' раз вместо одного');
+      P.push(...p.errs);
+    } finally { release(); await p.ctx.close(); }
+  });
+
+  await step('поиск во время загрузки списка преподавателей', async () => {
+    const p = await page(b);
+    let otherRequests = 0, release;
+    const wait = new Promise(resolve => { release = resolve; });
+    try {
+      await p.route('**/data/groups/*.json', async route => {
+        const path = route.request().url();
+        if (!/\/(index|11a)\.json$/.test(path)) otherRequests++;
+        if (path.endsWith('/31d.json')) await wait;
+        await route.continue();
+      });
+      await open(p);
+      await p.click('#groupBtn');
+      await p.waitForTimeout(800);
+      await p.click('#pickerClose');
+      ok(otherRequests === 0, 'закрытый поиск загружает расписания других групп');
+      await openWhere(p);
+      await p.fill('#whereInput', 'физ');
+      release();
+      await p.locator('#whereList button small').filter({ hasText: /физ/i }).first().waitFor({ timeout: 5000 });
+      ok(await p.inputValue('#whereInput') === 'физ', 'при загрузке списка пропал набранный запрос');
+    } finally { release(); await p.ctx.close(); }
+  });
+
   // счётчик: раз в день, автопроверки не считаются
   await (async () => {
     const ctx = await b.newContext({ viewport: { width: 393, height: 800 } }); const hits = [];
@@ -260,6 +310,36 @@ const { URL, lastZ, launch, page, open, report, tab, openWhere, openHistory } = 
     const q = await c2.newPage(); await q.goto(URL + '?group=11-%D0%90'); await q.waitForTimeout(5200);
     ok(h2 === 0, 'счётчик считает автопроверки'); await c2.close();
   })().catch((e) => P.push('счётчик: не удалось — ' + e.message));
+
+  await step('возврат в ту же минуту следующего дня', async () => {
+    const p = await page(b, { now: false });
+    let loads = 0;
+    try {
+      await p.clock.install({ time: new Date('2026-12-21T09:30:05+03:00') });
+      await open(p);
+      const tabToday = p.locator('.tabs .strip[data-day="0"]');
+      await tabToday.focus();
+      await p.clock.fastForward(60000);
+      await p.waitForSelector('#clock[data-time="09:31"]');
+      ok(await tabToday.evaluate(el => document.activeElement === el), 'обновление часов сбросило фокус с вкладки');
+      p.on('request', r => { if (r.url().split('?')[0].endsWith('/data/bells.json')) loads++; });
+      await p.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await p.clock.fastForward(12 * 60000);
+      await p.waitForTimeout(150);
+      ok(loads === 0, 'скрытая вкладка повторно загрузила расписание');
+      await p.clock.setSystemTime(new Date('2026-12-22T09:31:05+03:00'));
+      await p.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await p.waitForFunction(() => document.getElementById('title').textContent.includes('22 декабря'), null, { timeout: 5000 });
+      ok(loads === 1, 'при возврате на вкладку ожидалось одно обновление расписания');
+      P.push(...p.errs);
+    } finally { await p.ctx.close(); }
+  });
 
   // часы: после смены минуты новая цифра того же размера, что и остальные (на телефоне и компьютере, обе темы)
   for (const s of [{ w: 393, mob: true }, { w: 1366, mob: false }, { w: 1920, mob: false, dark: true }]) {

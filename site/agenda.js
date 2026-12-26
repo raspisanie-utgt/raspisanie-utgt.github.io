@@ -115,6 +115,8 @@
       throw Error("Исходная пара изменилась или недоступна для правки");
     var before=hits[0], items=agenda.items.slice(), cancelled=agenda.cancelled.slice(), i=items.indexOf(before);
     var after=Object.assign({},before,{manual:patch.id,changed:true});
+    delete after.changedParts;
+    if (patch.action==="room" || patch.action==="subject") delete after.missingRoomParts;
     if (patch.action==="cancel") {
       items.splice(i,1);
       cancelled.push(Object.assign({},before,{manual:patch.id,changed:true}));
@@ -138,7 +140,8 @@
       var ns=before.lessons.map(function(n){return n+(pair-oldPair)*2;});
       var first=lessonTime(bells,agenda.weekday,ns[0]), last=lessonTime(bells,agenda.weekday,ns[ns.length-1]);
       if (!first || !last || items.some(function(it){return it!==before &&
-          ((it.lessons||[]).some(function(n){return ns.indexOf(n)>=0;}) || (it.start<last.end && it.end>first.start));}))
+          ((it.lessons||[]).some(function(n){return ns.indexOf(n)>=0;}) ||
+           (it.start<last.end && (it.startOnly ? it.start>=first.start : it.end>first.start)));}))
         throw Error("Выбранное время занято; сначала разберись с другой парой");
       if (cancelled.some(function(it){return (it.lessons||[]).some(function(n){return ns.indexOf(n)>=0;});}))
         throw Error("На выбранную пару действует официальная отмена");
@@ -175,8 +178,18 @@
   function build(date, schedule, bells, zamena) {
     var wd = isoWeekday(date);
     var week = weekNumber(date, schedule, zamena);
+    var changes = (zamena && zamena.changes) || [];
+    var orderRows = changes.filter(function (c) { return !c.event; });
+    var only = orderRows.length === 1 && orderRows[0];
+    // Без ручной сверки принимаем только точное название, подтверждённое распознавателем.
+    var selfStudy = only && (zamena.checked_by_hand === undefined
+      ? only.subject === "День самоподготовки"
+      : !!zamena.checked_by_hand && /^день\s+самоподготовки$/i.test(only.subject)) && !only.uncertain &&
+      Array.isArray(only.lessons) && !only.lessons.length && !only.time && !only.room &&
+      zamena.ocr_ok === true && !zamena.ocr_uncertain && !zamena.load_failed && !zamena.retained_previous &&
+      !zamena.week_doubt && !zamena.ocr_group_doubt && !zamena.manual_outdated && !zamena.po_raspisaniyu;
     var byLesson = {};
-    (schedule.days[String(wd)] || []).forEach(function (b, i) {
+    (selfStudy ? [] : schedule.days[String(wd)] || []).forEach(function (b, i) {
       if (b.week && b.week !== week) return;
       b.lessons.forEach(function (n) {
         byLesson[n] = { subject: b.subject, teacher: b.teacher, room: b.room, block: "b" + i, changed: false };
@@ -184,17 +197,6 @@
     });
 
     var cancelled = [], extra = [];
-    var changes = (zamena && zamena.changes) || [];
-    // У проверенного дня самоподготовки в распоряжении пустые графы урока и аудитории.
-    // Не придумываем время и не снимаем пары по сомнительной строке OCR.
-    var dayRow = changes.length === 1 && changes[0];
-    if (dayRow && !dayRow.event && !dayRow.lessons.length && !dayRow.time && !dayRow.room &&
-        /^день\s+самоподготовки$/i.test(dayRow.subject) && !dayRow.uncertain &&
-        zamena.checked_by_hand && zamena.ocr_ok === true && !zamena.ocr_uncertain &&
-        !zamena.manual_outdated && !zamena.load_failed && !zamena.week_doubt && !zamena.ocr_group_doubt) {
-      return applyManualCorrections({ date: date, weekday: wd, week: week, items: [], cancelled: [], changed: true,
-        off: { kind: "selfStudy", reason: "День самоподготовки", until: date } }, zamena, bells);
-    }
     changes.forEach(function (c, i) {
       // строка со временем вместо урока: только начало «Разговоров о важном» в понедельник — урок 0
       // (урок 0) — меняем их кабинет или отменяем их, а не добавляем вторую карточку
@@ -204,7 +206,8 @@
       if (!c.lessons.length) {
         if (c.time && c.subject !== CANCEL) {
           var t = toMin(c.time);
-          extra.push({ lessons: [], start: t, end: c.event ? toMin(c.event.end) : t + 45, subject: c.subject, teacher: "", room: c.room,
+          // Одно время в распоряжении — отметка начала. Продолжительность неизвестна.
+          extra.push({ lessons: [], start: t, end: c.event ? toMin(c.event.end) : t, startOnly: !c.event, subject: c.subject, teacher: "", room: c.room,
             changed: true, uncertain: c.uncertain, event: c.event || null, roomUnspecified: !String(c.room || "").trim() });
         }
         return;
@@ -223,21 +226,29 @@
           var k = part(old.subject, c.subject), sp = old.subject.split(" / "), tp = String(old.teacher || "").split(" / "),
             rp = String(old.room || "").split(ROOM_SPLIT);
           var same1 = sp[k] === c.subject;
+          // Один общий кабинет до замены относится и ко второй подгруппе.
+          if (rp.length === 1) rp = sp.map(function () { return rp[0]; });
+          var previousRoom = rp[k], missing = (old.missingRoomParts || []).slice();
+          var changedParts = old.changedParts ? old.changedParts.slice() : sp.map(function () { return old.changed; });
           sp[k] = c.subject;
           if (!same1) tp[k] = "";
-          if (c.room) rp[k] = c.room;
+          missing[k] = !String(c.room || "").trim();
+          rp[k] = missing[k] ? "?" : c.room;
+          changedParts[k] = changedParts[k] || !same1 || rp[k] !== previousRoom;
           byLesson[n] = Object.assign({}, old, { subject: sp.join(" / "), teacher: tp.join(" / "), room: rp.join(" / "),
-            block: "z" + i, changed: !(same1 && (!c.room || c.room === String(old.room).split(ROOM_SPLIT)[k])), uncertain: c.uncertain });
+            missingRoomParts: missing, block: "z" + i, changedParts: changedParts, changed: changedParts.some(Boolean),
+            uncertain: old.uncertain || c.uncertain });
         } else {
           var same = old && old.subject === c.subject;
+          var specifiedRoom = String(c.room || "").trim();
           byLesson[n] = {
             subject: c.subject,
             teacher: same && !c.event ? old.teacher : "",
-            room: c.room || (same && !c.event ? old.room : ""),
+            room: specifiedRoom,
             event: c.event || null,
             block: "z" + i,
-            changed: !(same && (!c.room || c.room === old.room)),
-            roomUnspecified: !String(c.room || "").trim(),
+            changed: !(same && specifiedRoom === (old.room || "")),
+            roomUnspecified: !specifiedRoom,
             was: old && !same ? old.subject : null,
             uncertain: c.uncertain
           };
@@ -261,22 +272,45 @@
         room: l.room, block: l.block, changed: l.changed, was: l.was || null, uncertain: !!l.uncertain,
         maybeCancel: !!l.maybeCancel, event: l.event || null });
       if (l.roomUnspecified) items[items.length - 1].roomUnspecified = true;
+      if (l.changedParts) items[items.length - 1].changedParts = l.changedParts;
+      if (l.missingRoomParts && l.missingRoomParts.some(Boolean)) items[items.length - 1].missingRoomParts = l.missingRoomParts;
     });
-    items = items.concat(extra);
     items.forEach(function (it) {
       if (it.event) { it.start = toMin(it.event.start); it.end = toMin(it.event.end); }
     });
+    extra.forEach(function (point) {
+      if (!point.startOnly) return;
+      var hits = items.filter(function (it) { return it.start <= point.start && point.start < it.end; });
+      if (hits.length !== 1) return;
+      var base = hits[0];
+      point.overlapTime = fromMin(base.start) + "–" + fromMin(base.end);
+      // Сворачиваем только однозначное совпадение с обычной парой. Прежнее время
+      // остаётся на карточке. Другой предмет и мероприятия не отменяют урок.
+      if (point.uncertain || zamena.ocr_ok !== true || zamena.ocr_uncertain || zamena.ocr_group_doubt ||
+          zamena.week_doubt || zamena.load_failed || zamena.retained_previous || zamena.manual_outdated ||
+          base.uncertain || base.event || base.block.charAt(0) !== "b" || base.lessons.length > 2 ||
+          !point.room || point.room === "?" || /-\?$/.test(point.room) || base.room !== point.room ||
+          base.subject !== point.subject || extra.some(function (other) {
+            return other !== point && other.start >= base.start && other.start < base.end;
+          })) return;
+      point.usualStart = base.start;
+      point.teacher = base.teacher;
+      items.splice(items.indexOf(base), 1);
+    });
+    items = items.concat(extra);
     items.sort(function (a, b) { return a.start - b.start; });
     items.forEach(function (it) {
       it.startText = fromMin(it.start);
-      it.endText = fromMin(it.end);
+      it.endText = it.startOnly ? "" : fromMin(it.end);
       delete it.block;
     });
 
     // Отменённые уроки, которые потом заменили другим предметом, отменой не считаем
     cancelled = mergeCancelled(cancelled.filter(function (c) { return !byLesson[c.n]; }), bells, wd);
-    return applyManualCorrections({ date: date, weekday: wd, week: week, items: items, cancelled: cancelled,
-      changed: cancelled.length > 0 || items.some(function (i) { return i.changed || i.maybeCancel; }) },zamena,bells);
+    var agenda = applyManualCorrections({ date: date, weekday: wd, week: week, items: items, cancelled: cancelled,
+      changed: selfStudy || cancelled.length > 0 || items.some(function (i) { return i.changed || i.maybeCancel; }) },zamena,bells);
+    if (selfStudy) agenda.off = { kind: "selfStudy", reason: "День самоподготовки", until: date };
+    return agenda;
   }
 
   function mergeCancelled(list, bells, wd) {
@@ -298,7 +332,8 @@
   function markNow(agenda, nowMin) {
     var nextFound = false;
     agenda.items.forEach(function (it) {
-      if (nowMin >= it.end) it.state = "past";
+      if (it.startOnly && nowMin >= it.start) it.state = "started";
+      else if (nowMin >= it.end) it.state = "past";
       else if (nowMin >= it.start) it.state = "now";
       else if (!nextFound) { it.state = "next"; nextFound = true; }
       else it.state = "later";
@@ -337,6 +372,17 @@
         return arr.length === subj.length ? keep.map(function (i) { return arr[i]; }).join(" / ") : arr.join(" / ");
       };
       var copy = Object.assign({}, it, { subject: pick(subj), teacher: pick(teach), room: pick(rooms) });
+      if (it.changedParts) {
+        copy.changedParts = keep.map(function (i) { return it.changedParts[i]; });
+        copy.changed = copy.changedParts.some(Boolean);
+      }
+      if (it.missingRoomParts) {
+        copy.missingRoomParts = keep.map(function (i) { return !!it.missingRoomParts[i]; });
+        if (copy.missingRoomParts.every(Boolean)) {
+          copy.roomUnspecified = true;
+          copy.room = "";
+        }
+      }
       var langs = keep.map(function (i) { return langOf(subj[i]); });
       copy.langOnly = !lang && subj.length === 1 && langs[0] ? langs[0] : null;
       copy.lang = langs.filter(Boolean)[0] || null;
@@ -351,13 +397,21 @@
   function zamenaForGroup(z, group) {
     if (!z || z.load_failed) return z || null;
     var all = z.all_changes, mine = all ? (all[group] || []) : [];
+    // Уверенно относим ошибку только к чужой группе, когда она отмечена в её строке.
+    // Общий флаг без таких строк мог появиться из-за неполного разбора таблицы.
+    var unscoped = z.ocr_uncertain && !Object.keys(all || {}).some(function (g) {
+      return Array.isArray(all[g]) && all[g].some(function (c) { return c && c.uncertain; });
+    });
+    var missingRows = !z.po_raspisaniyu && !mine.length &&
+      Array.isArray(z.groups_in_order) && z.groups_in_order.indexOf(group) >= 0;
     return Object.assign({}, z, {
       changes: mine,
       manual_group: group,
       manual_corrections: (z.manual_corrections || {})[group] || [],
       // не по всем строкам распознана группа (или название группы прочитано криво — строка может быть чьей угодно),
       // номер недели под сомнением, или в файле нет разбивки по группам
-      ocr_uncertain: !all || !!all["?"] || !!z.ocr_group_doubt || !!z.week_doubt || mine.some(function (c) { return c.uncertain; })
+      ocr_uncertain: !all || !!all["?"] || !!z.ocr_group_doubt || !!z.week_doubt || !!z.manual_outdated ||
+        !!z.retained_previous || !!unscoped || missingRows || mine.some(function (c) { return c.uncertain; })
     });
   }
 
@@ -373,11 +427,21 @@
 
   // Коротко, одной строкой (ответ бота «какие пары»): «Химия, Физика (возможно, отменена).» и пометки
   function roomNotice(it) {
+    if (!it.roomUnspecified && it.missingRoomParts && it.missingRoomParts.some(Boolean)) {
+      var subjects = String(it.subject).split(" / ").filter(function (_, i) { return it.missingRoomParts[i]; });
+      return subjects.join(" / ") + ": кабинет не указан — возможен дистант. Уточните у преподавателя.";
+    }
     if (!it.roomUnspecified) return "";
     if (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject)) return "Место мероприятия не указано — уточните у организатора.";
     return "В распоряжении кабинет не указан — возможен дистант. Уточните у преподавателя.";
   }
 
+  function timeNotice(it) {
+    if (!it.startOnly) return "";
+    if (it.usualStart != null) return "По расписанию " + it.overlapTime + ". В распоряжении указано только начало в " + it.startText + ". Уточните время у преподавателя.";
+    if (it.overlapTime) return "Начало в " + it.startText + " совпадает с занятием " + it.overlapTime + ". Уточните время у преподавателя.";
+    return "Указано только начало в " + it.startText + ".";
+  }
   function shortText(ag, z) {
     if (ag.expired) return "расписания нового семестра на сайте пока нет — смотрите на сайте техникума.";
     var parts = [];
@@ -385,15 +449,17 @@
       if (/Разговоры о важном/i.test(it.subject)) return;
       var s = it.event ? it.subject + (it.event.name ? ": " + it.event.name : "") + " (" + it.startText + "–" + it.endText + ", " +
         (it.event.dress === "yes" ? "парадная форма обязательна" : "парадная форма не требуется") + (it.room ? ", " + it.room : "") + ")" : it.subject;
+      if (it.startOnly) s += " (" + timeNotice(it).replace(/\.$/, "") + ")";
       s += (it.maybeCancel ? " (возможно, отменена)" : "") +
-        (roomNotice(it) ? " (" + (it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject) ? roomNotice(it) : "кабинет не указан — возможен дистант, уточните у преподавателя") + ")" : "");
+        (roomNotice(it) ? " (" + (it.missingRoomParts || it.event || /^\s*мероприятие(?:\s|\(|:|$)/i.test(it.subject) ? roomNotice(it) : "кабинет не указан — возможен дистант, уточните у преподавателя") + ")" : "");
       if (parts.indexOf(s) < 0) parts.push(s);
     });
     var unverified = !!(z && (z.load_failed || z.ocr_uncertain || !z.ocr_ok));
     if (unverified) {
       var warning = "Актуальные замены не подтверждены. ";
       if (!parts.length) return warning + "По доступным данным занятия не отображаются, но это не подтверждает отмену пар. Проверьте распоряжение: https://raspisanie-utgt.github.io/";
-      return warning + "Предварительный список (может быть неполным): " + parts.join(", ") + ". Замены распознаны неуверенно — сверьтесь с картинкой на сайте: https://raspisanie-utgt.github.io/";
+      var reason = z.load_failed ? "Не удалось загрузить замены. Проверьте сайт" : "Замены распознаны неуверенно — сверьтесь с картинкой на сайте";
+      return warning + "Предварительный список (может быть неполным): " + parts.join(", ") + ". " + reason + ": https://raspisanie-utgt.github.io/";
     }
     if (!parts.length) return "пар нет" + (ag.off ? " — " + ag.off.reason : ag.weekday === 7 ? " — воскресенье" : "") + ".";
     return parts.join(", ") + ".";
@@ -426,7 +492,7 @@
   // Поменяли их вид — поднять версию и поправить бота (тест «договор с ботом» в tests/agenda.test.js напомнит).
   var api = { BOT_API: 1, langOf: langOf, forLanguage: forLanguage, build: build, zamenaForGroup: zamenaForGroup, groupDay: groupDay,
     createManualCorrection: createManualCorrection, applyManualCorrection: applyManualCorrection, manualEligible: manualEligible,
-    shortText: shortText, roomNotice: roomNotice, staleSince: staleSince, studyYear: studyYear, promote: promote, weekNumber: weekNumber, markNow: markNow, moscowNow: moscowNow, isoWeekday: isoWeekday,
+    shortText: shortText, roomNotice: roomNotice, timeNotice: timeNotice, staleSince: staleSince, studyYear: studyYear, promote: promote, weekNumber: weekNumber, markNow: markNow, moscowNow: moscowNow, isoWeekday: isoWeekday,
     addDays: addDays, humanDate: humanDate, lessonTime: lessonTime, CANCEL: CANCEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Agenda = api;

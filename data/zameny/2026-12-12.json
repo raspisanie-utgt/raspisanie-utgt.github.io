@@ -23,7 +23,7 @@
  "title": "Суббота. 2-я неделя",
  "po_raspisaniyu": false,
  "ocr_ok": true,
- "ocr_uncertain": true,
+ "ocr_uncertain": false,
  "ocr_group_doubt": false,
  "week_doubt": false,
  "groups_in_order": [
@@ -253,9 +253,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ЛЕНЬ САМОПОЛГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "31-С": [
@@ -322,5 +322,6 @@
     "uncertain": false
    }
   ]
- }
+ },
+ "checked_by_hand": "№96. Все 24 строки сверены с оригиналом. Для 31-А указан день самоподготовки без номера урока и кабинета."
 }

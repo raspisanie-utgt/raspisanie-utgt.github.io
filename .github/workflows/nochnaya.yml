@@ -1,23 +1,22 @@
 name: Ночная полная проверка
 
-# Каждую ночь в 3:00 по Москве: все проверки в браузере (tests/browser — вёрстка на всех экранах, стресс-тест,
+# Каждую ночь в 3:17 по Москве: все проверки в браузере (tests/browser — вёрстка на всех экранах, стресс-тест,
 # функции, офлайн, скорость…) и обычные тесты. При правках днём — только быстрые проверки (CLAUDE.md).
 # Нашлись проблемы — задача с меткой «ночная проверка»; всё чисто — открытая задача закрывается сама.
 on:
   schedule:
-    - cron: "0 0 * * *"  # 00:00 UTC = 03:00 МСК
+    - cron: "17 0 * * *"  # 00:17 UTC = 03:17 МСК
   workflow_dispatch:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: nochnaya
   cancel-in-progress: false
 
 jobs:
-  proverka:
+  unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 200
     steps:
@@ -27,17 +26,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Питон, tesseract и браузер для проверок
+      - name: Python и Tesseract
         run: |
           pip install -r requirements.txt
           P="tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng fontconfig fonts-liberation"
           sudo apt-get install -y -q $P || { sudo apt-get update -q && sudo apt-get install -y -q $P; }
-          npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
 
       - name: Обычные тесты
         id: unit
-        continue-on-error: true
         run: |
           mkdir -p _proverka
           k=0
@@ -46,46 +42,129 @@ jobs:
           python tools/check_data.py >> _proverka/00_testy.txt 2>&1 || k=1
           tail -60 _proverka/00_testy.txt
           echo "ИТОГ: проблем $k" >> _proverka/00_testy.txt
+          exit "$k"
+
+      - name: Сохранить отчёт unit
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nochnaya-part-${{ github.run_id }}-${{ github.run_attempt }}-unit
+          path: _proverka/
+          if-no-files-found: error
+          retention-days: 14
+
+  ocr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Python и Tesseract
+        run: |
+          pip install -r requirements.txt
+          P="tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng fontconfig fonts-liberation"
+          sudo apt-get install -y -q $P || { sudo apt-get update -q && sudo apt-get install -y -q $P; }
 
       - name: Сгенерированные проблемные распоряжения
-        if: always()
-        continue-on-error: true
         run: |
           mkdir -p _proverka
           k=0
           bash tools/check_generated_ocr.sh > _proverka/01_ocr_targeted.txt 2>&1 || k=1
           tail -60 _proverka/01_ocr_targeted.txt
           echo "01_ocr_targeted              проблем: $k" > _proverka/ocr-summary.txt
+          exit "$k"
+
+      - name: Сохранить отчёт ocr
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nochnaya-part-${{ github.run_id }}-${{ github.run_attempt }}-ocr
+          path: _proverka/
+          if-no-files-found: error
+          retention-days: 14
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Python и браузер
+        run: |
+          pip install -r requirements.txt
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
 
       - name: Полная проверка в браузере
-        continue-on-error: true
         run: bash tests/browser/run.sh
 
-      - name: Собрать итог всех проверок
-        if: always()
-        run: |
-          mkdir -p _proverka
-          touch _proverka/svodka.txt
-          if [ -f _proverka/ocr-summary.txt ]; then
-            cat _proverka/ocr-summary.txt >> _proverka/svodka.txt
-          fi
-          if [ -f _proverka/00_testy.txt ]; then
-            grep -h "^ИТОГ: проблем" _proverka/00_testy.txt | sed 's/ИТОГ: проблем/00_testy                     проблем:/' >> _proverka/svodka.txt || true
-          fi
 
-      - name: Сохранить отчёты и скриншоты проверки
+      - name: Сохранить отчёт browser
         if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nochnaya-part-${{ github.run_id }}-${{ github.run_attempt }}-browser
+          path: _proverka/
+          if-no-files-found: error
+          retention-days: 14
+
+  report:
+    needs: [unit, ocr, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Установить зависимости итоговой проверки
+        run: pip install 'requests>=2.31,<3'
+      - name: Скачать отчёты текущей попытки
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: nochnaya-part-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: _parts
+          merge-multiple: false
+      - name: Собрать итог всех проверок
+        env:
+          UNIT_RESULT: ${{ needs.unit.result }}
+          OCR_RESULT: ${{ needs.ocr.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          DOWNLOAD_RESULT: ${{ steps.download.outcome }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          mkdir -p _parts
+          for name in unit ocr browser; do
+            part="_parts/nochnaya-part-$RUN_ID-$RUN_ATTEMPT-$name"
+            if [ -d "$part" ]; then mv "$part" "_parts/$name"; fi
+          done
+          python tools/collect_nightly.py _parts _proverka "$UNIT_RESULT" "$OCR_RESULT" "$BROWSER_RESULT" "$DOWNLOAD_RESULT"
+      - name: Сохранить отчёты и скриншоты проверки
         uses: actions/upload-artifact@v7
         with:
           name: nochnaya-proverka-${{ github.run_id }}
           path: _proverka/
-          if-no-files-found: warn
+          if-no-files-found: error
+          overwrite: true
           retention-days: 14
-
       - name: Итог -> задача
-        if: always()
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.GITHUB_TOKEN || '' }}
           HEALTH_ASSIGNEE: olegskorostrel-wq
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |

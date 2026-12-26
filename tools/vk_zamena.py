@@ -173,7 +173,7 @@ def date_from_image(path, today=None):
             # На наклонённых и мелких снимках сначала восстанавливаем печатную строку
             # с датой занятий. Дата подписания не заменяет потерянную дату после «на».
             from PIL import ImageOps
-            prepared, _, borders, _, _ = scraper._recover_grid(im.convert("L"))
+            prepared, ink, borders, columns, _ = scraper._recover_grid(im.convert("L"))
             bottom = min(int(prepared.height * 0.5), borders[0]) if borders and borders[0] > 40 else int(prepared.height * 0.5)
             header = ImageOps.autocontrast(prepared.crop((0, 0, prepared.width, bottom)))
             header = header.resize((header.width * 2, header.height * 2), Image.Resampling.LANCZOS)
@@ -184,6 +184,22 @@ def date_from_image(path, today=None):
                 return dates[0], "\n".join(readings)
             if dates[0] and dates[1] and dates[0] != dates[1]:
                 return None, "\n".join(readings)
+            # В мелкой печати жирная строка над датой иногда принимается за границу сетки.
+            # Берём только полосу до подтверждённой линейки, без строк самих замен.
+            if len(columns) == 5 and borders and prepared.width < 800:
+                left, right = columns[0], columns[-1]
+                rule = next((y for y in borders[:6] if 40 < y < prepared.height // 2 and
+                             ink[y, left:right].mean() >= 0.9 and
+                             all(ink[y:y + 8, x].mean() >= 0.75 for x in (left, right))), None)
+                if rule and rule > bottom:
+                    band = prepared.crop((0, max(0, rule - 46), prepared.width, rule))
+                    lines = [scraper._tesseract(ImageOps.expand(band.resize(
+                        (band.width * k, band.height * k), Image.Resampling.LANCZOS), 12, 255), 6) for k in (3, 5)]
+                    found = [date_from_text(line, today, strict=True) for line in lines]
+                    if found[0] and found[0] == found[1] and all(d in (None, found[0]) for d in dates):
+                        return found[0], "\n".join(lines)
+                    if any(found):
+                        return None, "\n".join(lines)
     return date_from_text(whole_text, today), whole_text
 
 
@@ -333,19 +349,75 @@ def verify_ocr(files, tables, vocab, date, title):
     return "\n".join(problems) or None
 
 
-def order_number_evidence(files):
-    """Номер — диагностическое поле, чтения сохраняются без выбора по большинству."""
+def order_numbers(path):
     readings = []
     for psm in (6, 3):
-        text = ocr_text(files[0], psm=psm)
+        text = ocr_text(path, psm=psm)
         header = re.split(r"Внести|обязыва", text, maxsplit=1, flags=re.I)[0]
         readings.append(re.findall(r"№\s*(\d+)\b", header))
-    numbers = sorted({number for reading in readings for number in reading})
+    return sorted({number for reading in readings for number in reading})
+
+
+def order_number_evidence(files):
+    """Номер — диагностическое поле, чтения сохраняются без выбора по большинству."""
+    numbers = order_numbers(files[0])
     if len(numbers) > 1:
         return "Номер распоряжения: OCR расходится (" + ", ".join(numbers) + "). Сверьте номер на фотографии."
     if numbers:
         return "Номер распоряжения в OCR: " + numbers[0] + " (без подтверждения человеком)."
     return "Номер распоряжения не прочитан. Сверьте шапку фотографии."
+
+
+def saved_order_numbers(existing, out_dir):
+    images = existing.get("images") or []
+    if not images:
+        return []
+    name = images[0].get("file") or ""
+    if not re.fullmatch(re.escape(existing["date"]) + r"-1\.(?:png|jpe?g)", name, re.I):
+        return []
+    source = out_dir / name
+    if not source.is_file() or hashlib.sha1(source.read_bytes()).hexdigest() != images[0].get("sha1"):
+        return []
+    return order_numbers(source)
+
+
+def compare_existing(existing, candidate, files, out_dir, tables):
+    """Новое фото не меняет опубликованный день. В отчёт идут только различия."""
+    old, new = existing.get("all_changes") or {}, candidate["all_changes"]
+    date = candidate["date"]
+    reasons = []
+    try:
+        incoming = order_numbers(files[0])
+        known = saved_order_numbers(existing, out_dir)
+        if len(known) != 1 or incoming != known:
+            reasons.append("Сверьте номер распоряжения. На сайте — " + (", ".join(known) or "?") +
+                           ", на новом фото — " + (", ".join(incoming) or "?") + ".")
+    except (OSError, subprocess.SubprocessError):
+        reasons.append("Номер распоряжения требует проверки.")
+    if len(existing.get("images") or []) != len(files):
+        reasons.append("Количество страниц отличается. Сверьте комплектность распоряжения.")
+    if not is_clean(existing) or existing.get("retained_previous") or existing.get("manual_outdated"):
+        reasons.append("Распознавание на сайте не подтверждено. " + why(existing))
+    if not is_clean(candidate):
+        reasons.append("Новое фото требует сверки. " + why(candidate))
+    fields = {"lessons": "уроки", "time": "время", "subject": "предмет", "room": "аудитория"}
+    for group in sorted(set(old) | set(new)):
+        before, after = old.get(group, []), new.get(group, [])
+        if len(before) != len(after):
+            reasons.append(f"{group} — строк на сайте {len(before)}, на фото {len(after)}.")
+            continue
+        for i, (a, b) in enumerate(zip(before, after), 1):
+            changed = [label for field, label in fields.items() if a.get(field) != b.get(field)]
+            if b.get("uncertain"):
+                changed.append("неуверенное чтение")
+            if changed:
+                reasons.append(f"{group}, строка {i} — " + ", ".join(changed) + ".")
+    if not reasons and old:
+        return {"status": "already", "date": date}
+    return {"status": "uncertain", "date": date, "published": True,
+            "groups": existing.get("groups_in_order", []),
+            "reason": "Сравнение с фото из ВК. Проверьте, не является ли оно исправлением или дополнением.\n" +
+                      "\n".join(reasons) + f"\nНа фото прочитано строк: {sum(len(t['rows']) for t in tables)}."}
 
 
 def publish(files, out_dir=None, today=None, dry=False, log=print):
@@ -381,22 +453,26 @@ def publish(files, out_dir=None, today=None, dry=False, log=print):
         return result
 
     meta_path = out_dir / ("%s.json" % date)
+    existing = None
     if meta_path.exists():
         existing = json.loads(meta_path.read_text(encoding="utf-8"))
-        if existing.get("date") != date or not is_clean(existing):
+        if existing.get("date") != date or existing.get("manual"):
             return {"status": "uncertain", "date": date,
                     "groups": existing.get("groups_in_order", []),
-                    "reason": "За эту дату на сайте уже есть данные, но их распознавание не подтверждено. "
-                              + why(existing), "published": True}
-        # Совпадение даты не доказывает, что новое фото — тот же документ.
-        known = {image.get("sha1") for image in existing.get("images", [])}
-        incoming = {hashlib.sha1(path.read_bytes()).hexdigest() for path in files}
-        if not incoming or not incoming.issubset(known):
+                    "reason": "За эту дату есть сохранённые данные. Сверьте новое фото вручную.", "published": True}
+        known = [image.get("sha1") for image in existing.get("images", [])]
+        incoming = [hashlib.sha1(path.read_bytes()).hexdigest() for path in files]
+        if incoming and incoming == known:
+            if is_clean(existing) and not existing.get("retained_previous") and not existing.get("manual_outdated"):
+                return {"status": "already", "date": date}
+            return {"status": "uncertain", "date": date, "published": True,
+                    "groups": existing.get("groups_in_order", []),
+                    "reason": "Фото уже получено, распознавание не подтверждено. " + why(existing)}
+        if not existing.get("all_changes") and is_clean(existing):
             return {"status": "uncertain", "date": date,
                     "groups": existing.get("groups_in_order", []),
                     "reason": "За эту дату уже есть замены, но присланное фото отличается от сохранённого. "
                               "Проверьте, не является ли оно исправлением или дополнением.", "published": True}
-        return {"status": "already", "date": date}
 
     vocab = scraper.subject_vocab()
     tables = []
@@ -414,6 +490,8 @@ def publish(files, out_dir=None, today=None, dry=False, log=print):
                        "sha1": hashlib.sha1(blob).hexdigest()})
 
     meta = build_meta(date, images, tables, all_changes, title)
+    if existing is not None:
+        return compare_existing(existing, meta, files, out_dir, tables)
     scraper.apply_manual(meta)
     mismatch = None
     if is_clean(meta) and not meta.get("checked_by_hand"):

@@ -1,6 +1,26 @@
 (function () {
   'use strict';
   var busy = false;
+  async function updateWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    var reg = await navigator.serviceWorker.getRegistration();
+    if (!reg || reg.scope !== new URL('./', location.href).href) return;
+    // Успех HEAD ещё не означает, что удастся скачать все файлы. Старая
+    // версия остаётся активной до полной установки новой.
+    await reg.update();
+    var worker = reg.installing || reg.waiting;
+    if (!worker) return;
+    await new Promise(function (resolve, reject) {
+      function changed() {
+        if (worker.state === 'activated') resolve();
+        else if (worker.state === 'redundant') reject(new Error('Обновление не установлено'));
+        else return;
+        worker.removeEventListener('statechange', changed);
+      }
+      worker.addEventListener('statechange', changed);
+      changed();
+    });
+  }
   async function refresh() {
     if (busy) return;
     busy = true;
@@ -12,14 +32,7 @@
       // HEAD requests bypass our service worker, so a stale offline response cannot masquerade as fresh.
       var check = await fetch('./?refresh-check=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
       if (!check.ok) throw new Error('Сервер недоступен');
-      if ('serviceWorker' in navigator) {
-        var registrations = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(registrations.filter(function (r) { return location.href.startsWith(r.scope); }).map(function (r) { return r.unregister(); }));
-      }
-      if ('caches' in window) {
-        var keys = await caches.keys();
-        await Promise.all(keys.filter(function (k) { return k.indexOf(location.pathname.includes('/utgt-visual-preview-') ? 'utgt-preview-' : 'utgt-') === 0 && (location.pathname.includes('/utgt-visual-preview-') || k.indexOf('utgt-preview-') !== 0); }).map(function (k) { return caches.delete(k); }));
-      }
+      await updateWorker();
       var url = new URL(location.href);
       url.searchParams.set('force-refresh', String(Date.now()));
       location.replace(url.href);

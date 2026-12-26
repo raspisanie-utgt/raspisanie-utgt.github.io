@@ -25,47 +25,57 @@ function oldVersions(keys) {
 
 // Сразу при установке сохраняем всё, что нужно для работы без интернета: страницу, стили и скрипты
 // (их адреса с ?v=… берём из самой страницы), общие данные, расписания всех групп и последние замены.
-var CORE = ["data/groups/index.json", "data/bells.json", "data/zameny/index.json", "status.json", "data/calendar.json",
-  "data/news.json", "data/teachers.json", "data/info.json", "data/rooms.json", "manifest.webmanifest", "icons/icon-192.png"];
+var CORE = ["data/bells.json", "status.json", "data/calendar.json", "data/teachers.json", "data/info.json", "data/rooms.json"];
+var OPTIONAL = ["data/news.json", "manifest.webmanifest", "icons/icon-192.png"];
 
 function keyOf(u) { var x = new URL(u, ROOT); return x.searchParams.has("v") ? x.href : x.origin + x.pathname; }
 
-function precache(c) {
-  // must — без этого файла сайт без интернета не откроется: не скачался — установка новой версии не засчитывается,
-  // и остаются старый работник и старый кэш (иначе обрыв связи посреди обновления оставил бы телефон без офлайна)
-  var put = function (u, must) {
+// Даже с HTTP 200 вместо расписания иногда приходит HTML или оборванный JSON.
+// Проверяем ответ до замены сохранённого файла, в том числе при фоновой загрузке.
+async function checkResponse(key, response) {
+  var path = new URL(key).pathname.slice(ROOT.pathname.length);
+  if (/\.(js|css)$/.test(path) && /text\/html/i.test(response.headers.get("Content-Type"))) {
+    throw new Error("вместо файла пришла страница: " + path);
+  }
+  if (!/\.json$/.test(path)) return;
+  var data = await response.clone().json();
+  if (!data || typeof data !== "object" ||
+      (path === "data/groups/index.json" && (!Array.isArray(data.groups) || !data.groups.length)) ||
+      (path === "data/zameny/index.json" && !Array.isArray(data.days)) ||
+      (path.startsWith("data/groups/") && !path.endsWith("/index.json") && (!data.group || !data.days)) ||
+      (path.startsWith("data/zameny/") && !path.endsWith("/index.json") && path !== "data/zameny/" + data.date + ".json")) {
+    throw new Error("неверные данные: " + path);
+  }
+  return data;
+}
+
+async function precache(c) {
+  var previous = oldVersions(await caches.keys()).pop();
+  async function put(u) {
     var k = keyOf(u);
     // стили и скрипты с ?v=… не меняются: если такой уже лежит в прошлом кэше — берём оттуда, не качаем заново
-    var old = /[?&]v=/.test(u) ? caches.match(k) : Promise.resolve(null);
-    var p = old.then(function (hit) {
-      return hit || fetch(u, { cache: "no-cache" }).then(function (r) { return r.ok ? r : null; });
-    }).then(function (r) {
-      if (!r) throw new Error("не скачался " + u);
-      return c.put(k, r);
-    });
-    return must ? p : p.catch(function () {});
-  };
-  return fetch("./", { cache: "no-cache" }).then(function (r) {
-    if (!r.ok) throw new Error("не скачалась страница");
-    return r.clone().text().then(function (html) {
-      var assets = (html.match(/(?:src|href)="([\w.-]+\.(?:js|css)\?v=[0-9a-f]+)"/g) || [])
-        .map(function (m) { return m.replace(/^(?:src|href)="|"$/g, ""); });
-      return c.put(new URL("./", location.href).href, r).then(function () {
-        return Promise.all(assets.map(function (u) { return put(u, true); }));
-      }).then(function () {
-        return Promise.all(CORE.map(function (u) { return put(u, false); }));
-      });
-    });
-  }).then(function () {
-    return Promise.all([
-      fetch("data/groups/index.json").then(function (r) { return r.json(); }).then(function (ix) {
-        return Promise.all(ix.groups.map(function (g) { return put("data/groups/" + g.file); }));
-      }),
-      fetch("data/zameny/index.json").then(function (r) { return r.json(); }).then(function (ix) {
-        return Promise.all(ix.days.slice(-4).map(function (d) { return put("data/zameny/" + d + ".json"); }));
-      })
-    ]).catch(function () {});
-  });
+    var hit = previous && /[?&]v=/.test(u) && await caches.match(k, { cacheName: previous });
+    var r = hit || await fetch(u, { cache: "no-cache" });
+    if (!r.ok) throw new Error("не скачался " + u);
+    var data = await checkResponse(k, r);
+    await c.put(k, r);
+    return data;
+  }
+  var page = await fetch("./", { cache: "no-cache" });
+  if (!page.ok) throw new Error("не скачалась страница");
+  var html = await page.clone().text();
+  var assets = (html.match(/(?:src|href)="([\w.-]+\.(?:js|css)\?v=[0-9a-f]+)"/g) || [])
+    .map(function (m) { return m.replace(/^(?:src|href)="|"$/g, ""); });
+  if (!assets.some(function (s) { return s.startsWith("app.js?v="); })) throw new Error("нет скрипта расписания");
+  await c.put(ROOT.href, page);
+  await Promise.all(assets.map(put));
+  // Индексы и файлы берём из одного снимка. При обрыве не заменяем рабочую
+  // офлайн-копию неполной, даже если страница и стили уже загрузились.
+  var indexes = await Promise.all([put("data/groups/index.json"), put("data/zameny/index.json")]);
+  var groups = indexes[0].groups.map(function (g) { return "data/groups/" + g.file; });
+  var orders = indexes[1].days.slice(-4).map(function (d) { return "data/zameny/" + d + ".json"; });
+  await Promise.all(CORE.concat(groups, orders).map(put));
+  await Promise.all(OPTIONAL.map(function (u) { return put(u).catch(function () {}); }));
 }
 
 self.addEventListener("install", function (e) {
@@ -88,38 +98,48 @@ function trimImages(c) {
   });
 }
 
-function fromNetwork(req, key) {
-  return fetch(req).then(function (res) {
+function fromNetwork(e, key) {
+  var req = e.request;
+  var response = fetch(req).then(async function (res) {
+    if (res.ok) await checkResponse(key || req.url, res);
+    return res;
+  });
+  // Дозагрузка продолжается и после того, как на медленной сети уже показали
+  // сохранённую копию. Ошибка записи в кэш не должна прерывать сам ответ.
+  e.waitUntil(response.then(function (res) {
     if (res && res.ok) {
       var copy = res.clone();
-      caches.open(CACHE).then(function (c) {
+      return caches.open(CACHE).then(function (c) {
         return c.put(key || req.url, copy).then(function () { if (/\.(png|webp|jpe?g)$/i.test(new URL(req.url).pathname)) return trimImages(c); });
       });
     }
-    return res;
-  });
+  }).catch(function () {}));
+  return response;
 }
 
 self.addEventListener("fetch", function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
-  if (url.searchParams.has("v")) {
+  // Дочерние проекты GitHub Pages на этом же домене обслуживают себя сами.
+  var path = url.pathname.slice(ROOT.pathname.length);
+  if (path.includes("/") && !/^(data|icons)\//.test(path)) return;
+  if (req.mode !== "navigate" && url.searchParams.has("v")) {
     // стили и скрипты с версией — неизменны
-    e.respondWith(caches.match(req).then(function (hit) { return hit || fromNetwork(req); }));
+    e.respondWith(caches.match(req, { cacheName: CACHE }).then(function (hit) { return hit || fromNetwork(e); }));
     return;
   }
   // страница (с любыми ?group=…) хранится под одним ключом
   // (другие страницы, например privacy.html, — под своим адресом, чтобы не подменить главную)
-  var root = new URL("./", location.href);
-  var main = req.mode === "navigate" && (url.pathname === root.pathname || url.pathname === root.pathname + "index.html");
-  var key = main ? root.href : url.origin + url.pathname;
+  var main = req.mode === "navigate" && (path === "" || path === "index.html");
+  var key = main ? ROOT.href : url.origin + url.pathname;
   // медленный интернет: если сеть не ответила за 1 с (страница) или 1,5 с (данные), а сохранённая копия
   // есть — сразу она. На обычном интернете ответ приходит быстрее, и показывается свежее.
   // (сеть при этом догружает свежее в кэш для следующего раза)
-  var net = fromNetwork(req, key);
+  // Новая страница должна попасть в офлайн вместе со всеми своими скриптами при установке.
+  var net = main ? fetch(req, url.searchParams.has("force-refresh") ? { cache: "reload" } : {}) : fromNetwork(e, key);
   // сохранённая копия с пометкой — сайт по ней показывает «Показано сохранённое»
   var saved = function () {
-    return caches.match(key)
+    return caches.match(key, { cacheName: CACHE })
       .then(function (hit) {
         if (!hit) return hit;
         return hit.blob().then(function (body) {

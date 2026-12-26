@@ -2,9 +2,8 @@
 // светлая и тёмная тема. Всё раскрыто. Ничего не вылезает за карточки и экран, текст не обрезается,
 // длинное в окнах листается.
 const assert = require('node:assert/strict');
-const { URL, WIDTHS, groups, lastZ, NOW, read, launch, page, report, tab, openWhere, openHistory } = require('./lib');
+const { URL, WIDTHS, groups, latestScan, read, launch, page, report, tab, openWhere, openHistory } = require('./lib');
 const { expectedNextDates } = require('./wide-layout-expectations');
-const Agenda = require('../../site/agenda');
 
 function layoutCheck() {
   const bad = [];
@@ -53,12 +52,14 @@ const openAll = (p) => p.evaluate(() => {
 });
 
 async function checkWideAspect(p, s, check) {
-  const order = read('data/zameny/' + lastZ() + '.json');
-  const group = order.all_changes['11-А'] ? '11-А' : Object.keys(order.all_changes)[0];
+  const { date, group } = latestScan();
+  await p.clock.setFixedTime(new Date(date + 'T11:00:00+03:00'));
   const groupIndex = read('data/groups/index.json');
   const groupFile = groupIndex.groups.find(g => g.group === group).file;
-  const expected = expectedNextDates({ date: Agenda.moscowNow(NOW()).date, group, schedule: read('data/groups/' + groupFile),
-    bells: read('data/bells.json'), calendar: read('data/calendar.json'), validTo: groupIndex.valid_to, width: s.w, mobile: s.mob });
+  const published = new Set(read('data/zameny/index.json').days);
+  const expected = expectedNextDates({ date, group, schedule: read('data/groups/' + groupFile),
+    bells: read('data/bells.json'), calendar: read('data/calendar.json'), validTo: groupIndex.valid_to, width: s.w, mobile: s.mob,
+    getOrder: day => published.has(day) ? read('data/zameny/' + day + '.json') : null });
   await p.goto(URL + '?group=' + encodeURIComponent(group));
   await p.locator('#list .lesson, #list .empty').first().waitFor();
   await tab(p, 'week');

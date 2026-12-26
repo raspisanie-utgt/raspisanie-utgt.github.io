@@ -20,3 +20,11 @@ test('layout oracle respects display capacity and never invents January classes'
   assert.deepEqual(dates('2026-12-25', 412, true), []);
   assert.deepEqual(dates('2027-01-12', 3440), []);
 });
+
+test('В каникулы предупреждение о непрочитанном распоряжении занимает отдельную колонку', () => {
+  const actual = expectedNextDates({
+    date: '2026-12-28', width: 3440, group: '11-А', schedule, bells, calendar, validTo,
+    getOrder: date => date === '2026-12-29' ? { date, ocr_ok: false, all_changes: {} } : null
+  });
+  assert.deepEqual(actual, ['2026-12-29']);
+});

@@ -1,6 +1,6 @@
 // Регрессии из браузерного аудита 10.11.2026: ошибки загрузки, перекрытие шапки,
 // архив, фото и доступность. Подмена HTTP 503 действует только в тестовом браузере.
-const { URL, SHOTS, lastZ, launch, report } = require('./lib');
+const { URL, SHOTS, lastZ, launch, report, openHistory } = require('./lib');
 const path = require('path');
 
 const group = '11-А';
@@ -48,9 +48,40 @@ async function check(browser, name, options, body) {
   }
 }
 
+// Не ставим порог на скорость сети. Сначала ждём пары, затем отдаём новости.
+async function checkSlowNews(browser) {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  let release;
+  const delay = new Promise(resolve => { release = resolve; });
+  const row = { title: 'Новость для проверки', url: 'https://utgt-pgups.ru/novosti.html' };
+  try {
+    await page.clock.install({ time: new Date(date + 'T09:30:00+03:00') });
+    let first = true;
+    await page.route('**/data/news.json', async route => {
+      if (!first) return route.fulfill({ status: 503 });
+      first = false;
+      await delay;
+      return route.fulfill({ json: { items: [row] } });
+    });
+    await page.goto(URL + query, { waitUntil: 'domcontentloaded' });
+    await page.locator(readyDay).first().waitFor({ timeout: 8000 });
+    release();
+    const news = page.locator('#newsList li').filter({ hasText: row.title });
+    await news.waitFor({ state: 'attached', timeout: 5000 });
+    const retry = page.waitForResponse(r => r.url().endsWith('/data/news.json') && r.status() === 503, { timeout: 5000 });
+    await page.clock.fastForward(11 * 60000);
+    await retry;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    if (!await news.count()) problems.push('HTTP 503 стёр предыдущую ленту новостей');
+  } catch (error) {
+    problems.push('Медленная лента новостей: ' + error.message.split('\n')[0]);
+  } finally { release(); await page.close(); }
+}
+
 (async () => {
   const browser = await launch();
   try {
+    await checkSlowNews(browser);
     // HTTP 503 списка замен не должен превращаться в утверждение «замен нет».
     await check(browser, 'index-503', { fail: p => p.endsWith('/data/zameny/index.json') }, async (page) => {
       const banner = page.locator('#banner');
@@ -143,6 +174,44 @@ async function check(browser, name, options, body) {
       });
     }
 
+    // У 31-Д длинное название практики сдвигало плитку на узком компьютере.
+    // Текст подставляется в тестовом браузере, чтобы проверка работала и после практики.
+    await check(browser, 'bells-practice', { width: 1024, height: 768 }, async (page) => {
+      const tile = page.locator('#tiles [data-tile="bells"]');
+      if (!await tile.isVisible()) return 'плитка звонков не видна';
+      return tile.evaluate(box => {
+        const label = box.querySelector('small');
+        label.textContent = 'сегодня учебная практика по автоматизированным системам управления на железнодорожном транспорте';
+        label.style.fontSize = '16px';
+        const outer = box.getBoundingClientRect();
+        for (const el of box.querySelectorAll('span, b, small')) {
+          const r = el.getBoundingClientRect();
+          if (r.right > outer.right + 1 || r.left < outer.left - 1 || el.scrollWidth > el.clientWidth + 1)
+            return 'длинное название практики не помещается в плитку';
+        }
+        return null;
+      });
+    });
+
+    // Длинное распоряжение не должно прятать нижние кнопки в отдельной прокрутке.
+    await check(browser, 'side-tiles', { width: 1180, height: 720 }, async (page) => {
+      const side = page.locator('.desk-side');
+      await side.locator('#tiles [data-tile="install"]').waitFor();
+      await side.evaluate(el => {
+        el.querySelector('#tiles').style.marginTop = '110vh';
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      });
+      return side.evaluate(el => {
+        if (el.scrollHeight > el.clientHeight + 1 || el.scrollTop ||
+            el.querySelector('.foot').getBoundingClientRect().bottom > innerHeight + 1)
+          return 'до конца страницы нельзя добраться общей прокруткой';
+        const next = document.querySelector('#nextDay');
+        if (next.getBoundingClientRect().height && next.getBoundingClientRect().top -
+            document.querySelector('#dayView').getBoundingClientRect().bottom > 40)
+          return 'длинная правая колонка оставляет разрыв между днями';
+      });
+    });
+
     // Элемент поверх кнопки темы не должен перехватывать нажатие.
     await check(browser, 'theme-1440', { width: 1440, height: 900 }, async (page) => {
       const button = page.locator('#themeBtn');
@@ -162,6 +231,26 @@ async function check(browser, name, options, body) {
       if (!result.ok()) return 'история недоступна, HTTP ' + result.status();
       const dates = (await result.json()).days.map(x => x.date);
       return dates.includes(date) ? null : 'последний день ' + date + ' отсутствует в истории';
+    });
+
+    await check(browser, 'archive-quality', {}, async page => {
+      const base = { title: '1-я неделя', images: ['order.png'],
+        groups: { '11-А': [{ lessons: [1, 2], subject: 'Химия', room: '2-7' }] } };
+      await page.route(/\/data\/history\/all\.json(\?|$)/, route => route.fulfill({ json: { days: [
+        { ...base, date: '2026-11-06', quality: 'failed' },
+        { ...base, date: '2026-11-05', quality: 'check' },
+        { ...base, date: '2026-11-04', quality: 'reviewed' },
+      ] } }));
+      await openHistory(page);
+      const entries = page.locator('#historyList details');
+      await entries.first().waitFor({ timeout: 5000 });
+      if (await entries.count() !== 3) return 'в истории не показаны все три состояния';
+      const [failed, checkEntry, reviewed] = await entries.allTextContents();
+      if (!failed.includes('Не удалось прочитать') || failed.includes('Химия') ||
+          !await entries.first().locator('a[href="data/history/img/order.png"]').count()) return 'сбой распознавания показан некорректно';
+      if (!checkEntry.includes('Нужна проверка') || !checkEntry.includes('Химия') ||
+          !checkEntry.includes('Сверьте') || checkEntry.indexOf('Сверьте') > checkEntry.indexOf('Химия')) return 'нет предупреждения перед строками';
+      return reviewed.includes('сверено вручную') && reviewed.includes('Химия') ? null : 'не показана ручная сверка';
     });
 
     // При недоступном оригинале не показывать только сломанную картинку.

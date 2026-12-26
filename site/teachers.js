@@ -78,7 +78,9 @@
       items.push({ group: s.group, subject: subj[i] || subj[0], room: missing ? "" : rooms[i] || rooms[0] || "",
         roomUnspecified: !!missing,
         lessons: it.lessons, start: it.start, end: it.end, startText: it.startText, endText: it.endText,
-        changed: !!it.changed, guessed: guessed, uncertain: !!it.uncertain, maybeCancel: !!it.maybeCancel });
+        startOnly: it.startOnly, usualStart: it.usualStart, overlapTime: it.overlapTime,
+        changed: it.changedParts ? !!it.changedParts[i] : !!it.changed,
+        guessed: guessed, uncertain: !!it.uncertain, maybeCancel: !!it.maybeCancel });
     });
     // что было у него по расписанию, но после замен пропало
     var removed = [];
@@ -86,7 +88,7 @@
       A.build(date, base, bells, null).items.forEach(function (it) {
         var names = split(it.teacher).map(norm), i = names.indexOf(who);
         if (i < 0) return;
-        var still = items.some(function (x) { return x.start === it.start && norm(x.subject) === norm(split(it.subject)[i] || it.subject); });
+        var still = items.some(function (x) { return (x.start === it.start || x.usualStart === it.start) && norm(x.subject) === norm(split(it.subject)[i] || it.subject); });
         if (!still) removed.push({ group: s.group, subject: split(it.subject)[i] || it.subject, startText: it.startText, endText: it.endText, start: it.start });
       });
     }
@@ -106,7 +108,8 @@
     all.sort(function (a, b) { return a.start - b.start || a.group.localeCompare(b.group, "ru"); });
     var items = [];
     all.forEach(function (l) {
-      var same = items.filter(function (x) { return x.start === l.start && x.end === l.end && norm(x.subject) === norm(l.subject); })[0];
+      var same = items.filter(function (x) { return x.start === l.start && x.end === l.end && !!x.startOnly === !!l.startOnly &&
+        x.overlapTime === l.overlapTime && x.usualStart === l.usualStart && norm(x.subject) === norm(l.subject); })[0];
       if (same) {
         same.groups.push(l.group);
         if (l.room && same.rooms.indexOf(l.room) < 0) same.rooms.push(l.room);
@@ -119,6 +122,7 @@
       }
       items.push({ groups: [l.group], rooms: l.room ? [l.room] : [], subject: l.subject, lessons: l.lessons,
         start: l.start, end: l.end, startText: l.startText, endText: l.endText,
+        startOnly: l.startOnly, usualStart: l.usualStart, overlapTime: l.overlapTime,
         changed: l.changed, guessed: l.guessed, uncertain: l.uncertain, maybeCancel: l.maybeCancel });
       if (l.roomUnspecified) items[items.length - 1].missingRoomGroups = [l.group];
     });
@@ -131,7 +135,8 @@
   function whereIs(teacher, date, minutes, schedules, bells, calendar, zamena) {
     var lessons = day(teacher, date, schedules, bells, calendar, zamena).items.map(function (l) {
       return { group: l.groups.join(", "), subject: l.subject, room: l.rooms.join(" / "), guessed: !!l.guessed,
-        start: l.start, end: l.end, startText: l.startText, endText: l.endText };
+        start: l.start, end: l.end, startText: l.startText, endText: l.endText,
+        startOnly: l.startOnly, usualStart: l.usualStart, overlapTime: l.overlapTime };
     });
     // две пары в одно время (по расписанию и по замене, где преподаватель угадан) — верим расписанию
     function pick(ls) {
@@ -139,7 +144,14 @@
     }
     var now = pick(lessons.filter(function (l) { return l.start <= minutes && minutes < l.end; }));
     var next = pick(lessons.filter(function (l) { return l.start > minutes && (!now || l.start >= now.end); }));
-    return { now: now, next: next, lessons: lessons };
+    // У распоряжения с одним временем нет известного конца. Не делаем вывод,
+    // что преподаватель свободен, до ближайшего занятия с известным временем.
+    var unclear = null;
+    lessons.forEach(function (l) {
+      if (l.startOnly && (l.usualStart == null ? l.start : l.usualStart) <= minutes) unclear = l;
+      else if (!l.startOnly && l.start <= minutes) unclear = null;
+    });
+    return { now: now, next: next, unclear: now ? null : unclear, lessons: lessons };
   }
 
   // Все преподаватели из расписаний: короткое имя «Фамилия И.О.»

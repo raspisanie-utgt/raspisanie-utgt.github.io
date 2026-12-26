@@ -20,10 +20,10 @@
    ]
   }
  ],
- "title": "",
+ "title": "Суббота, 1-я неделя",
  "po_raspisaniyu": false,
  "ocr_ok": true,
- "ocr_uncertain": true,
+ "ocr_uncertain": false,
  "ocr_group_doubt": false,
  "week_doubt": false,
  "groups_in_order": [
@@ -192,9 +192,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "21-А": [
@@ -269,9 +269,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ДЕНЬ САМОПОДГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "31-Д": [
@@ -286,7 +286,7 @@
     ],
     "time": null,
     "subject": "Учебная практика",
-    "room": "1-29",
+    "room": "1-27",
     "uncertain": false
    }
   ],
@@ -294,9 +294,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ЛЕНЬ САМОПОЛГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "31-С": [
@@ -327,9 +327,9 @@
    {
     "lessons": [],
     "time": null,
-    "subject": "ЛЕНЬ САМОПОЛГОТОВКИ",
+    "subject": "День самоподготовки",
     "room": "",
-    "uncertain": true
+    "uncertain": false
    }
   ],
   "41-Д": [
@@ -420,8 +420,9 @@
     "time": null,
     "subject": "Физическая культура",
     "room": "1-33",
-    "uncertain": true
+    "uncertain": false
    }
   ]
- }
+ },
+ "checked_by_hand": "№102. По изображению сверены 33 строки. У 21-Д, 31-П, 31-А и 41-П день самоподготовки. У 31-Д практика в 1-27. У 41-С в оригинале уроки 5–7. У 11-С на уроках 7–8 аудитория не указана."
 }

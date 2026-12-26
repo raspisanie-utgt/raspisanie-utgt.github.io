@@ -11,6 +11,24 @@ const bells = read("tests/fixtures/data/bells.json"), cal = read("tests/fixtures
 const schedules = read("tests/fixtures/data/groups/index.json").groups.map((g) => ({ group: g.group, schedule: read("tests/fixtures/data/groups/" + g.file) }));
 const at = (hhmm) => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
 
+test("41-С: поиск преподавателя не сообщает, что он свободен, если известно только начало", () => {
+  const teacher = "Баева Н.В.", date = "2026-12-17";
+  const base = { lessons: [3, 4], subject: "Транспортная безопасность", teacher, room: "1-24" };
+  const groups = [{ group: "41-С", schedule: { days: { 4: [base,
+    { ...base, lessons: [5, 6], subject: "Охрана труда" }] } } }];
+  const order = () => ({ ocr_ok: true, changes: [{ lessons: [], time: "12:00", subject: base.subject, room: base.room }] });
+  const day = T.day(teacher, date, groups, bells, {}, order);
+  assert.equal(day.items.length, 2);
+  assert.deepStrictEqual(day.removed, []);
+  const find = t => T.whereIs(teacher, date, at(t), groups, bells, {}, order);
+  assert.equal(find("10:30").next.startText, "12:00");
+  assert.equal(find("11:30").unclear.overlapTime, "10:40–12:10");
+  assert.equal(find("12:05").unclear.startText, "12:00");
+  assert.equal(find("12:05").now, null);
+  assert.equal(find("12:50").now.subject, "Охрана труда");
+  assert.equal(find("14:30").unclear, null);
+});
+
 test("Трудова во вторник 27.10 в 11:00 — урок у 11-В в 1-8, дальше 11-Л", () => {
   const r = T.whereIs("Трудова С.В.", "2026-10-27", at("11:00"), schedules, bells, cal, null);
   assert.deepStrictEqual([r.now.group, r.now.room, r.now.endText], ["11-В", "1-8", "12:10"]);

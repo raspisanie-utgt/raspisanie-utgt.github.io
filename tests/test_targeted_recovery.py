@@ -7,7 +7,77 @@ from tools.generate_vk_ocr_cases import targeted_rows
 
 
 VOCAB = ['Иностранный язык (английский)', 'Иностранный язык (немецкий)', 'Химия', 'Физика']
+
+
+def test_exam_suffix_is_kept_and_cannot_change_a_course_code():
+    subject = "МДК.03.01 Контроль технического состояния и устройств железнодорожного пути"
+    exam = subject.replace("МДК.", "МДК ") + " (ЭКЗАМЕН)"
+    assert scraper.snap_subject(exam, [subject]) == (subject + " (ЭКЗАМЕН)", True)
+    for text in [exam.replace("03.01", "03.02"), exam.replace("ЭКЗАМЕН", "ЭКЗАМЕН?"),
+                 "Квалификационный экзамен: " + subject, "Отменить (ЭКЗАМЕН)"]:
+        assert scraper.snap_subject(text, [subject, "Отменить"]) == (text, False)
 PAIR = 'Иностранный язык (английский) / Иностранный язык (немецкий)'
+
+
+def test_consultation_is_not_replaced_by_a_similar_regular_lesson(monkeypatch):
+    name = 'Техническая эксплуатация железных дорог и безопасность движения'
+    raw = name + ' {(КОНСУЛЬТАПИЯ)'
+    expected = name + ' (КОНСУЛЬТАЦИЯ)'
+    assert scraper.snap_subject(raw, [name]) == (raw, False)
+    monkeypatch.setattr(scraper, '_small_line', lambda *args: expected)
+    assert scraper._confirm_consultation(None, (), [name], raw) == expected
+    assert not scraper._confirm_consultation(None, (), [name], name)
+    assert not scraper._confirm_consultation(None, (), [name], name + ' (отмена консультации)')
+    assert not scraper._confirm_consultation(None, (), [name], name + ' / Химия (КОНСУЛЬТАЦИЯ)')
+    for other in (name, raw, 'Другой предмет (КОНСУЛЬТАЦИЯ)', 'Отменить', ''):
+        readings = iter([expected, other])
+        monkeypatch.setattr(scraper, '_small_line', lambda *args: next(readings))
+        assert not scraper._confirm_consultation(None, (), [name], raw)
+
+
+def test_week_title_recovery_needs_agreement(monkeypatch):
+    image = Image.new('L', (300, 16), 255)
+    good, conflict = 'Пятница, 1-я неделя', 'Пятница, 2-я неделя'
+    original = 'Пятннпа. ]-я неделя'
+    monkeypatch.setattr(scraper, '_small_line', lambda *args: original)
+    for values, expected in [([good, good], good), ([good, conflict], original),
+                             ([good, ''], original), ([original, original], original)]:
+        pair = iter(values)
+        monkeypatch.setattr(scraper, 'read_binary_cell', lambda *args: next(pair))
+        assert scraper._compact_title(image, (0, 0, 300, 15), original) == expected
+    monkeypatch.setattr(scraper, '_small_line', lambda *args: good)
+    monkeypatch.setattr(scraper, 'read_binary_cell', lambda *args: good)
+    assert scraper._compact_title(image, (0, 0, 300, 15), conflict) == conflict
+
+
+@pytest.mark.parametrize("second,accepted", [
+    ("Иностранный язык (немецкий/английский)", True),
+    ("Иностранный язык (английский/немецкий)", False),
+    ("Иностранный язык (немецкий)", False),
+    ("Иностранный язык (немепкий/английский)", False),
+])
+def test_tiny_language_row_requires_two_ordered_readings(monkeypatch, second, accepted):
+    correct = "Иностранный язык (немецкий/английский)"
+    raw = "Иностранный язык (немепкий/английский)"
+    box = (152, 358, 605, 373)
+    monkeypatch.setattr(scraper, "_small_line", lambda im, box, k, psm: correct if k == 4 else second)
+    result = scraper._compact_subject(None, box, VOCAB, raw)
+    assert result == (" / ".join(VOCAB[1::-1]) if accepted else None)
+    for other in ("Иностранный язык (английский/немецкий)", "Иностранный язык (французский/английский)",
+                  "Иностранный язык (немецкий английский)", "Химия / Физика"):
+        assert scraper._compact_subject(None, box, VOCAB, other) is None
+
+
+def test_order98_compact_language_cell():
+    import shutil
+    from pathlib import Path
+    if not shutil.which("tesseract"):
+        pytest.skip("нет tesseract")
+    with Image.open(Path(__file__).parent / "fixtures/order98.png") as original:
+        image = original.convert("L")
+    value = scraper._compact_subject(image, (152, 358, 605, 373), VOCAB,
+                                     "Иностранный язык (немепкий/английский)")
+    assert value == "Иностранный язык (немецкий) / Иностранный язык (английский)"
 
 
 @pytest.mark.parametrize('separator', ['/', ':', ';', '|'])

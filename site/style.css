@@ -162,6 +162,7 @@ h1::first-letter { text-transform: uppercase; }
 .tag { white-space: normal; }
 .tag.nw, .wday .tag { white-space: nowrap; }
 .lesson .who { color: var(--muted); font-size: 14px; }
+.lesson .time-notice { grid-column: 1 / -1; margin-top: 6px; color: var(--warn); overflow-wrap: anywhere; }
 .nw { white-space: nowrap; }
 .lesson .room { color: var(--muted); white-space: normal; min-width: 0; max-width: 12ch; overflow-wrap: anywhere; }
 /* цвет предмета (subjColor в app.js): полоска слева и плашка кабинета — у предмета везде один и тот же */

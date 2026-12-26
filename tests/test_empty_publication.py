@@ -23,6 +23,34 @@ def test_no_retention_for_deliberate_no_images_or_successful_result():
         assert meta == before
 
 
+def test_ambiguous_compact_table_does_not_replace_an_existing_day():
+    old = {"all_changes": {"11-А": [{"subject": "Химия"}]}}
+    new = {"images": [{"sha1": "new"}], "date": "2026-12-09", "ocr_ok": True,
+           "all_changes": {"11-А": [{"subject": "ошибка"}]}, "ocr_uncertain": True}
+    scraper.protect_compact_order(new, [{"compact_recovery": True}])
+    assert not new["ocr_ok"] and not new["all_changes"]
+    scraper.retain_previous_on_failure(new, old)
+    assert new["retained_previous"] and new["all_changes"] == old["all_changes"]
+    assert new["images"][0]["sha1"] == "new"
+
+
+def test_failed_second_page_never_publishes_half_an_order():
+    pages = [{'sha1': 'first'}, {'sha1': 'second'}]
+    partial = {'images': pages, 'ocr_ok': False, 'groups_in_order': ['11-А'],
+               'all_changes': {'11-А': [{'subject': 'Отменить'}]}}
+    old = {'all_changes': {'11-А': [{'subject': 'Физика'}], '21-Д': [{'subject': 'История'}]},
+           'title': 'Четверг', 'groups_in_order': ['11-А', '21-Д']}
+    restored = scraper.retain_previous_on_failure(dict(partial), old)
+    assert restored['all_changes'] == old['all_changes']
+    assert restored['groups_in_order'] == old['groups_in_order']
+    assert restored['images'] == pages and restored['retained_previous'] and restored['ocr_uncertain']
+    repeated = scraper.retain_previous_on_failure(dict(partial), restored)
+    assert repeated['retained_previous'] and repeated['all_changes'] == old['all_changes']
+    first = scraper.retain_previous_on_failure(dict(partial), None)
+    assert first['ocr_uncertain'] and not first.get('retained_previous')
+    assert first['images'] == pages and not first['all_changes'] and not first['groups_in_order']
+
+
 def test_failed_first_document_is_marked_uncertain():
     meta = {'images': [{}], 'ocr_ok': False, 'all_changes': {}}
     scraper.retain_previous_on_failure(meta, None)
@@ -80,6 +108,7 @@ def test_order94_visual_transcription_and_source_binding():
     assert changes["21-Л"][0]["time"] == "11:25"
     assert changes["11-П"][0]["room"] == "1-8 / 1-14"
     assert changes["31-Д"][0]["subject"] == "Отменить"
+    assert changes["31-Д"][-1]["lessons"] == [7]  # В оригинале одиночная семёрка.
 
 
 def test_order103_preserves_the_exception_to_morning_cancellations():

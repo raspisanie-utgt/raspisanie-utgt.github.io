@@ -52,10 +52,12 @@ def test_normalize_group(text, expected):
 
 @pytest.mark.parametrize("text,expected", [
     ("5-6", ([5, 6], None)), ("8-30", ([0], "08:30")), ("14-50", ([], "14:50")),
+    ("09:00", ([], "09:00")), ("9.00", ([], "09:00")), ("9-10", ([9, 10], None)),
     ("3—", ([3, 4], None)), ("5-10", ([5, 6, 7, 8, 9, 10], None)),
     # дефис потерялся при чтении одними цифрами
     ("34", ([3, 4], None)), ("78", ([7, 8], None)), ("910", ([9, 10], None)), ("830", ([0], "08:30")),
     ("1450", ([], "14:50")), ("10", ([10], None)), ("4", ([4], None)),
+    ("14-00", ([], "14:00")), ("09–00", ([], "09:00")), ("9-10", ([9, 10], None)),
 ])
 def test_parse_lessons(text, expected):
     assert scraper.parse_lessons(text) == expected
@@ -134,11 +136,37 @@ def test_process_block_writes_json_and_skips_unchanged(tmp_path):
     assert (tmp_path / "2026-10-24-1.png").read_bytes() == png
     # та же картинка — повторно не распознаём и файл не трогаем
     assert not scraper.process_block(block, Session(), scraper.subject_vocab(), tmp_path, logs.append)
+    original_json = (tmp_path / "2026-10-24.json").read_bytes()
+    (tmp_path / "2026-10-24-1.png").write_bytes(b"interrupted download")
+    assert scraper.process_block(block, Session(), scraper.subject_vocab(), tmp_path, logs.append)
+    assert (tmp_path / "2026-10-24-1.png").read_bytes() == png
+    assert (tmp_path / "2026-10-24.json").read_bytes() == original_json
     import datetime as dt
     scraper.write_index(tmp_path, today=dt.date(2026, 10, 26))
     assert json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))["days"] == ["2026-10-24"]
     scraper.write_index(tmp_path, today=dt.date(2026, 12, 1))  # старше 21 дня — удаляется
     assert not (tmp_path / "2026-10-24.json").exists()
+
+
+def test_invalid_second_image_does_not_replace_published_order(tmp_path):
+    from io import BytesIO
+    from types import SimpleNamespace
+    from PIL import Image, UnidentifiedImageError
+
+    previous = (FIX / "24.10.2026.png").read_bytes()
+    (tmp_path / "2026-10-24-1.png").write_bytes(previous)
+    (tmp_path / "2026-10-24.json").write_bytes(b'{"images":[{"sha1":"old"}]}')
+    buf = BytesIO()
+    Image.new("L", (200, 300), 255).save(buf, "PNG")
+    contents = iter([buf.getvalue(), b"<html>temporary error</html>"])
+    session = SimpleNamespace(get=lambda *a, **kw: SimpleNamespace(
+        content=next(contents), raise_for_status=lambda: None))
+    block = {"date": "2026-10-24", "images": ["page-1", "page-2"]}
+    with pytest.raises(UnidentifiedImageError):
+        scraper.process_block(block, session, [], tmp_path)
+    assert (tmp_path / "2026-10-24-1.png").read_bytes() == previous
+    assert not (tmp_path / "2026-10-24-2.png").exists()
+    assert (tmp_path / "2026-10-24.json").read_bytes() == b'{"images":[{"sha1":"old"}]}'
 
 
 def test_parse_page_po_raspisaniyu():

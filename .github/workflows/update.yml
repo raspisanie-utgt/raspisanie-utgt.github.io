@@ -78,7 +78,7 @@ jobs:
         continue-on-error: true
         env:
           VK_SERVICE_TOKEN: ${{ secrets.VK_SERVICE_TOKEN }}
-          VK_CALLBACK_FEED: https://utgt-vk-news.konstantingrumeza.workers.dev/news.json
+          VK_NEWS_CF_SUBDOMAIN: ${{ vars.VK_NEWS_CF_SUBDOMAIN || 'konstantingrumeza' }}
         run: python tools/news.py
 
       - name: Полные ФИО преподавателей
@@ -105,6 +105,7 @@ jobs:
       - name: Сигнал о сбое (3 неудачи подряд -> задача и пуш)
         if: always() && github.ref == 'refs/heads/main'
         env:
+          SCRAPE_OCR_DATES: ${{ steps.scrape.outputs.ocr_dates }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEALTH_ASSIGNEE: olegskorostrel-wq
         run: >-

@@ -12,7 +12,9 @@ import argparse
 import datetime as dt
 import difflib
 import hashlib
+import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -70,6 +72,7 @@ LETTER_FIX = {"п": "П", "д": "Д", "а": "А", "a": "А", "с": "С",
               "c": "С", "©": "С", "в": "В", "b": "В", "л": "Л"}
 
 CANCEL = "Отменить"
+SELF_STUDY = "День самоподготовки"
 EXTRA_SUBJECTS = [CANCEL, "Разговоры о важном", "Химия", "Обществознание", "Биология",
                   "Физическая культура", "Русский язык", "Литература", "История",
                   "История России", "География", "Информатика", "Математика", "Физика",
@@ -240,6 +243,10 @@ def fix_digits(text):
 def parse_lessons(text):
     """'5-6' -> ([5, 6], None); '8-30' -> ([0], '08:30') ; '3' -> ([3], None).
     Дефис потерялся: '34' -> ([3, 4], None), '910' -> ([9, 10], None), '830' -> ([0], '08:30')."""
+    # В графе «урок» время экзамена пишут и как 09.00, и как 14-00.
+    clock = re.fullmatch(r"\s*(0?[89]|1[0-8])\s*[:.‐‑–—-]\s*00\s*", text)
+    if clock:
+        return [], f"{int(clock[1]):02d}:00"
     t = text.replace("—", "-").replace("–", "-").replace(":", "-")
     m = re.fullmatch(r"\s*(\d{2,4})\s*", t)
     if m and m.group(1) != "10":
@@ -314,6 +321,19 @@ def _same_language_slots(original, recovered):
 def snap_subject(text, vocab):
     if not text:
         return text, True
+    # При подборе похожего предмета нельзя терять пометку экзамена или менять код МДК.
+    if "экзам" in text.casefold():
+        exam = re.fullmatch(r"(.+?)\s*\(экзамен\)", text, re.I)
+        if exam:
+            subject = re.sub(r"^(МДК|ПМ)\s+(?=\d)", r"\1.", exam[1], flags=re.I)
+            exact = next((name for name in vocab if name.casefold() == subject.casefold()), None)
+            if exact and exact != CANCEL:
+                return exact + " (ЭКЗАМЕН)", True
+        return text, text in vocab
+    # У длинного названия подбор по сходству незаметно отбрасывал «(КОНСУЛЬТАЦИЯ)».
+    # Такую пометку проверяем по ячейке целиком, не подменяя её обычным занятием.
+    if "консульт" in text.casefold():
+        return text, text in vocab
     pair = _exact_language_pair(text, vocab)
     if pair:
         return pair, True
@@ -400,6 +420,17 @@ def _reread_room(image, box, rooms, original):
     if re.search(r"[/;]", original) and "/" not in normalized[0]:
         return None
     return normalized[0]
+
+
+def _confirm_self_study(image, box, text):
+    # In a short cell the bottom feet of both Д can be cropped into Л.
+    # Only an exact full phrase on two less tightly cropped reads is sufficient.
+    if not re.fullmatch(r"[дл]ень самопо[дл]готовки", " ".join(text.casefold().split())):
+        return False
+    x0, y0, x1, y1 = box
+    crop = image.crop((x0 + 3, y0 + 1, x1 - 3, y1 - 1))
+    return all(" ".join(read_binary_cell(crop, scale, threshold, mode).casefold().split()) == SELF_STUDY.casefold()
+               for scale, threshold, mode in ((5, 180, 6), (3, 140, 7)))
 
 
 def _reread_legacy_subject(image, box, vocab, original=None):
@@ -541,6 +572,7 @@ def ocr_table(path, vocab=EXTRA_SUBJECTS, rooms=None, continued=False, alternate
     box = ([a[0], min(a[1], b[1]), b[2] + spread[0].width, max(a[3], b[3]), *image.size]
            if a and b else None)
     return {**left, "rows": left["rows"] + right["rows"], "box": box,
+            "compact_recovery": left.get("compact_recovery") or right.get("compact_recovery"),
             "title": left["title"] or right["title"],
             "group_doubt": left["group_doubt"] or right["group_doubt"]}
 
@@ -575,6 +607,110 @@ def _group_under_cursor(image, box):
     return reads[0] if reads[0] == reads[1] and reads[0] in known_groups() else None
 
 
+def _small_line(image, box, scale, mode=7):
+    left, top, right, bottom = box
+    if right - left < 4 or bottom - top < 3:
+        return ""
+    band = image.crop((left + 1, top + 1, right - 1, bottom))
+    large = band.resize((band.width * scale, band.height * scale), Image.LANCZOS)
+    return _tesseract(ImageOps.expand(large, 12, 255), mode)
+
+
+def _confirm_hall(image, box, tiny):
+    """Мелкая надпись «актовый» в графе аудитории. Не используем догадки по предмету."""
+    if tiny:
+        left, top, right, bottom = box
+        crop = image.crop((left + 1, top + 1, right, bottom))
+        if all(read_binary_cell(crop, k, 210, 8).casefold() == "актовый" for k in (6, 7)):
+            return True
+    return all(_small_line(image, box, k).casefold() == "актовый" for k in (3, 5))
+
+
+def _small_table_header(image, columns, top, bottom):
+    """Мелкая шапка. Вся строка сохраняет крайние буквы и разделители ячеек."""
+    if len(columns) != 5 or not 8 <= bottom - top <= 16:
+        return False
+    for scale in (3, 5):
+        line = _small_line(image, (columns[0], top, columns[-1], bottom), scale).casefold()
+        if not re.match(r"^[гт]руппа\s*\|\s*урок\s*\|", line) or line.count("|") < 3 or re.search(r"\d", line):
+            return False
+    return True
+
+
+def _photo_table_header(image, columns, top, bottom):
+    """На фото ВК граница ячейки может срезать букву в слове «группа»."""
+    if len(columns) != 5 or not 17 <= bottom - top <= 42:
+        return False
+    box = (columns[0] + 1, top + 1, columns[-1] - 1, bottom - 2)
+    for scale in (2, 3):
+        text = _small_line(image, box, scale).casefold()
+        if not re.fullmatch(r"\s*группа\s*\|\s*урок\s*\|\s*[а-яё ]{8,60}\|\s*аудитория\s*", text):
+            return False
+    return True
+
+
+def _confirm_consultation(image, box, vocab, original):
+    match = re.fullmatch(r"(.+?)\s*\{?\(\s*консульта[цп]ия\s*\)", original, re.I)
+    if not match or match[1] == CANCEL or match[1] not in vocab or "/" in match[1]:
+        return None
+    expected = match[1] + " (КОНСУЛЬТАЦИЯ)"
+    if all(_small_line(image, box, k, 6).casefold() == expected.casefold() for k in (3, 5)):
+        return expected
+    return None
+
+
+def _compact_title(image, box, original):
+    """При расхождении чтений проверяем всю строку дня и недели на двух масштабах."""
+    titles = [_small_line(image, box, k) for k in (3, 5)]
+    if (titles[0] == titles[1] and title_week(titles[0])
+            and title_week(original) in (None, title_week(titles[0]))):
+        return titles[0]
+    left, top, right, bottom = box
+    band = image.crop((left + 1, top + 1, right - 1, bottom))
+    a, b = (read_binary_cell(band, k, threshold, 7) for k, threshold in ((4, 160), (6, 210)))
+    if a == b and re.fullmatch(r"(?:Понедельник|Вторник|Среда|Четверг|Пятница|Суббота), [12]-я неделя", a):
+        if all(title_week(t) in (None, title_week(a)) for t in [original, *titles]):
+            return a
+    return original
+
+
+def _compact_subject(image, box, vocab, original):
+    """Мелкий шрифт. Не меняем код, не склеиваем подгруппы и не угадываем отмены."""
+    if not 8 <= box[3] - box[1] <= 16:
+        return None
+    if _looks_like_language_pair(original):
+        # У мелких строк с языками граница таблицы мешает обычному чтению.
+        # Порядок подгрупп связан с порядком кабинетов, поэтому проверяем оба места.
+        if "/" not in original:
+            return None
+        first, second = (_small_line(image, box, scale, 6) for scale in (4, 5))
+        if (first and first == second and _same_language_slots(original, first)
+                and original.partition("(")[0].strip().casefold() == first.partition("(")[0].strip().casefold()):
+            return _exact_language_pair(first, vocab)
+        return None
+    if "/" in original:
+        return None
+    choices = []
+    for scale in (4, 5):
+        text = _small_line(image, box, scale, 6)
+        if not text or "/" in text:
+            return None
+        if text.casefold() == "мероприятие":
+            choices.append("Мероприятие")
+            continue
+        name, ok = snap_subject(text, vocab)
+        code = subject_code(name)
+        if (not ok or name == CANCEL or name not in vocab or subject_code(text) != code or
+                (subject_code(original) and subject_code(original) != code)):
+            return None
+        # A near match is acceptable only for a long label with the same explicit code.
+        if text.casefold() != name.casefold() and not (code and len(name) > 30 and
+                difflib.SequenceMatcher(None, text.casefold(), name.casefold()).ratio() >= 0.96):
+            return None
+        choices.append(name)
+    return choices[0] if choices[0] == choices[1] else None
+
+
 def _read_table(image, vocab, rooms, continued, alternate):
     im, ink, hlines, vlines, angle = _recover_grid(image)
     if im.width > im.height and len(vlines) >= 9:
@@ -585,11 +721,17 @@ def _read_table(image, vocab, rooms, continued, alternate):
         return {"ok": False, "error": "не найдены столбцы таблицы", "rows": []}
     row_h = np.median(np.diff(hlines))
     scale = max(3, int(round(66 / max(row_h, 1))))
+    tiny = 8 <= row_h <= 11 and len(vlines) == 5 and not angle
 
     def cell(x0, x1, y0, y1, psm, k=None, pad=False, lang="rus", extra=()):
         # В низких строках поля по 3 пикселя срезают нижние части букв (Д -> Л).
         # У крупных строк прежние поля убирают толстые/размытые линии сетки.
-        c = im.crop((x0 + 3, y0 + 2, x1 - 3, y1 - 1) if alternate and row_h < 24
+        # У очень мелкой сетки высота букв всего 8–10 точек. Оставляем весь
+        # просвет между линиями и добавляем белое поле уже после увеличения.
+        full = tiny and in_table
+        c = im.crop((x0 + 3, y0 + 2, x1 - 2, y1 - 2) if photo_header
+                    else (x0 + 1, y0 + 1, x1, y1) if full
+                    else (x0 + 3, y0 + 2, x1 - 3, y1 - 1) if alternate and row_h < 24
                     else (x0 + 3, y0 + 3, x1 - 3, y1 - 3) if alternate
                     else (x0 + 2, y0 + 2, x1 - 1, y1 - 1))
         # пусто ли: считаем и серые точки — мелкий размытый текст бывает совсем не чёрным,
@@ -597,11 +739,21 @@ def _read_table(image, vocab, rooms, continued, alternate):
         dark = cell_ink_fraction(c, ignore_rules=(x0 == vlines[3]))
         if dark < 0.004:
             return "", dark
+        if full and not k:
+            k = 4 if alternate else 3
+            if x0 == vlines[0]:
+                k = 9 if alternate else 7
+            if x0 == vlines[1]:
+                k, lang = (8 if alternate else 6), "eng"
         k = k or scale
         c = c.resize((c.width * k, c.height * k), Image.LANCZOS)
         if alternate:
             c = ImageOps.autocontrast(c)
-        if pad or (alternate and psm == 7):  # белое поле вокруг мелких знаков
+        if photo_header:
+            c = ImageOps.expand(c, border=16, fill=255)
+        elif full:
+            c = ImageOps.expand(c, border=16 if alternate else 12, fill=255)
+        elif pad or (alternate and psm == 7):  # белое поле вокруг мелких знаков
             c = ImageOps.expand(c, border=c.height // 2, fill=255)
         return _tesseract(c, psm, lang, extra), dark
 
@@ -616,6 +768,8 @@ def _read_table(image, vocab, rooms, continued, alternate):
         return (a, b) if b - a > 1.5 * (y1 - y0) else (y0, y1)
 
     title, rows, in_table, group, group_doubt = "", [], continued, None, False
+    compact_recovery = row_h <= 11
+    photo_header = False
     group_sure = True  # группа текущего блока прочитана уверенно — следующие строки блока наследуют это
     for y0, y1 in zip(hlines, hlines[1:]):
         if y1 - y0 < 8:
@@ -637,6 +791,17 @@ def _read_table(image, vocab, rooms, continued, alternate):
             header_crop = header_crop.resize((header_crop.width * scale, header_crop.height * scale), Image.LANCZOS)
             lesson_header = _tesseract(header_crop, 7).lower()
             header = header or "урок" in lesson_header
+        if not in_table and not header and y0 in hlines[:6]:
+            if row_h <= 16:
+                header = _small_table_header(im, vlines, y0, y1)
+            elif "урок" in joined and "аудитор" in joined:
+                header = photo_header = _photo_table_header(im, vlines, y0, y1)
+            compact_recovery |= header
+        if header and not in_table and row_h <= 16:
+            pos = hlines.index(y0)
+            if pos and 8 <= y0 - hlines[pos - 1] <= 16:
+                box = (vlines[0], hlines[pos - 1], vlines[-1], y0)
+                title = _compact_title(im, box, title)
         if not in_table or header or ("недел" in joined and not re.search(r"\d", raw[1] if len(raw) > 1 else "")):
             if "недел" in joined:
                 title = next(t for t in raw if "недел" in t.lower())
@@ -648,7 +813,8 @@ def _read_table(image, vocab, rooms, continued, alternate):
         g_ink = g_dark >= 0.004  # в ячейке группы что-то есть (даже если прочиталась пустота)
         if g_ink:
             # ещё два чтения с белым полем; группа — за которую большинство настоящих прочтений
-            reads = [g_text] + [cell(vlines[0], vlines[1], gy0, gy1, 7, k, pad=True)[0] for k in (4, 5)]
+            group_scales = (6, 8 if alternate else 9) if tiny else (4, 5)
+            reads = [g_text] + [cell(vlines[0], vlines[1], gy0, gy1, 7, k, pad=True)[0] for k in group_scales]
             g_text = " ".join(r for r in reads if r)
             known = [n for n, ok in map(normalize_group, reads) if n and ok]
             best, sure = _vote(known)
@@ -664,6 +830,11 @@ def _read_table(image, vocab, rooms, continued, alternate):
                 recovered = _group_under_cursor(im, (vlines[0], gy0, vlines[1], gy1))
                 if recovered:
                     g, g_ok = recovered, True
+            if not g and row_h <= 16 and gy1 - gy0 <= 100:
+                # У объединённой ячейки «11-Л» на малом масштабе читается как «и-Л».
+                literal = [_small_line(im, (vlines[0], gy0, vlines[1], gy1), k).upper() for k in (6, 8)]
+                if literal[0] == literal[1] and literal[0] in known_groups():
+                    g, g_ok = literal[0], True
         if g:
             group, group_sure = g, g_ok
             group_doubt |= not g_ok  # название группы прочитано криво — строка может быть чьей угодно
@@ -678,11 +849,21 @@ def _read_table(image, vocab, rooms, continued, alternate):
         # каждый способ где-то ошибается, большинство — нет); берём то, за что большинство
         lesson_reads = [raw[1] if len(raw) > 1 else ""]
         if lesson_reads[0]:
+            # На малой высоте три чтения с небольшим увеличением путают 5–6 с 3–6.
+            a, b = (7, 9) if tiny else (5, 3)
             lesson_reads += [cell(vlines[1], vlines[2], y0, y1, 7, k, pad=True, lang=lang, extra=extra)[0]
-                             for k, lang, extra in ((5, "eng", DIGITS), (3, "eng", DIGITS), (4, "rus", DIGITS), (4, "rus", ()))]
+                             for k, lang, extra in ((a, "eng", DIGITS), (b, "eng", DIGITS), (4, "rus", DIGITS), (4, "rus", ()))]
         parsed = [(tuple(l), t) for l, t in map(parse_lessons, lesson_reads)]
         got = [p for p in parsed if p[0] or p[1]]
         best, lessons_sure = _vote(got)
+        if photo_header and best and best[1] and len(set(got)) > 1:
+            # На размытом фото точки и нули сливаются. Показываем кандидата,
+            # но расхождение во времени всегда требует сверки с оригиналом.
+            if parsed[1] == parsed[2] and parsed[1][1]:
+                small = cell(vlines[1], vlines[2], y0, y1, 7, 2)[0]
+                if parse_lessons(small)[1] == parsed[1][1]:
+                    best = parsed[1]
+            lessons_sure = False
         if len(got) < VOTE_SHARE * len(parsed):
             lessons_sure = False  # большинство чтений вообще ничего не прочитало — одно чтение не доказательство
         lessons, time = (list(best[0]), best[1]) if best else ([], None)
@@ -697,7 +878,9 @@ def _read_table(image, vocab, rooms, continued, alternate):
             room = "1-34"
         elif len(raw) > 3 and raw[3]:
             # кабинет: несколько масштабов; «]» в конце — это 7 или 1 (на мелкой картинке не различить)
-            room_reads = [raw[3]] + [cell(vlines[3], vlines[4], y0, y1, 7, k, pad=pad)[0] for k, pad in ((3, False), (6, False), (4, True))]
+            room_reads = [raw[3]] + [cell(vlines[3], vlines[4], y0, y1, 7, k, pad=pad,
+                                           lang="eng" if tiny and k != 6 else "rus")[0]
+                                     for k, pad in ((3, False), (6, False), (4, True))]
             votes = Counter()
             for r in room_reads:
                 r = r.replace(" ", "")
@@ -716,15 +899,27 @@ def _read_table(image, vocab, rooms, continued, alternate):
             confirmed_room = _reread_room(im, (vlines[3], y0, vlines[4], y1), rooms, raw[3])
             if confirmed_room:
                 room, room_alts = confirmed_room, [confirmed_room]
+            elif (not room and row_h <= 16 and "1-34" in rooms and not re.search(r"[/;]", raw[3])
+                  and _confirm_hall(im, (vlines[3], y0, vlines[4], y1), tiny)):
+                room, room_alts = "1-34", ["1-34"]
         subject = subject.strip(" |]")
-        subject, s_ok = snap_subject(subject, vocab)
-        if not s_ok:
+        study = (not lessons and not time and not room and len(texts) == 4
+                 and texts[1][1] < 0.004 and texts[3][1] < 0.004
+                 and _confirm_self_study(im, (vlines[2], y0, vlines[3], y1), subject))
+        subject, s_ok = (SELF_STUDY, True) if study else snap_subject(subject, vocab)
+        if not s_ok and "консульт" in subject.casefold():
+            confirmed = _confirm_consultation(im, (vlines[2], y0, vlines[3], y1), vocab, subject)
+            if confirmed:
+                subject, s_ok = confirmed, True
+        elif not s_ok and "экзам" not in subject.casefold():
             confirmed = _reread_legacy_subject(im, (vlines[2], y0, vlines[3], y1), vocab, original=subject)
+            if not confirmed and row_h <= 16:
+                confirmed = _compact_subject(im, (vlines[2], y0, vlines[3], y1), vocab, raw[2])
             if confirmed:
                 subject, s_ok = confirmed, True
         if not subject and texts[2][1] > 0.01:  # в ячейке что-то написано, а прочиталась пустота
             s_ok = False
-        if not lessons and not time:
+        if not lessons and not time and not study:
             review.append("OCR: номера уроков или время не прочитались")
         if len(lessons) >= 7 and lessons[0] == 1:  # «1-8» на мелкой картинке — обычно неверно прочитанное «7-8»
             review.append("Проверка диапазона: длинный диапазон с первого урока")
@@ -740,6 +935,7 @@ def _read_table(image, vocab, rooms, continued, alternate):
                      "room": room, "uncertain": bool(review), "raw": raw, "review": review,
                      "room_alts": room_alts if len(room_alts) > 1 else []})
     return {"ok": in_table and bool(rows), "title": title, "rows": rows,
+            "compact_recovery": bool(compact_recovery),
             # рамка таблицы на картинке: сайт показывает только её, крупно (x0, y0, x1, y1, ширина, высота)
             "box": None if angle else [int(vlines[0]), int(hlines[0]), int(vlines[-1]), int(hlines[-1]), im.width, im.height],
             "deskew_angle": angle,
@@ -832,6 +1028,39 @@ def apply_manual(meta, popravki=None, notices=ROOT / "data" / "notices.txt"):
     return meta
 
 
+def matching_originals(out_dir, images):
+    """При незавершённой загрузке картинка уже могла смениться, а JSON ещё нет."""
+    for image in images:
+        src = out_dir / image.get("file", "")
+        if (src.parent != out_dir or not src.is_file()
+                or hashlib.sha1(src.read_bytes()).hexdigest() != image.get("sha1")):
+            return False
+    return bool(images)
+
+
+def apply_saved_reviews(out_dir=OUT_DIR, registry=POPRAVKI, log=print):
+    """Учесть позднюю сверку, даже если на странице техникума уже другой день."""
+    if not registry.exists():
+        return
+    corrections = json.loads(registry.read_text(encoding="utf-8"))
+    for date, review in corrections.get("days", {}).items():
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+            continue
+        path = out_dir / f"{date}.json"
+        if not path.is_file():
+            continue
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        images = meta.get("images") or []
+        if (meta.get("date") != date or meta.get("manual") or meta.get("checked_by_hand")
+                or not images or [i.get("sha1") for i in images] != review["images"]):
+            continue
+        if matching_originals(out_dir, images):
+            apply_manual(meta, corrections)
+            meta.pop("retained_previous", None)
+            write_atomic(path, json.dumps(meta, ensure_ascii=False, indent=1))
+            log(f"{date}: применена сверка сохранённого распоряжения")
+
+
 def week_doubt(date, title):
     t, e = title_week(title), expected_week(date)
     return bool(t and e and t != e)
@@ -873,6 +1102,12 @@ def check_with_schedule(tables, date, title="", schedules=None, past=None):
             if r["subject"] == CANCEL and r["lessons"] and not set(r["lessons"]) & have:
                 r["uncertain"] = True
                 r.setdefault("review", []).append("Расписание: ни один отменяемый урок не найден")
+    counts = Counter(r["group"] for t in tables for r in t["rows"])
+    for t in tables:
+        for r in t["rows"]:
+            if r["subject"] == SELF_STUDY and counts[r["group"]] > 1:
+                r["uncertain"] = True
+                r.setdefault("review", []).append("Самоподготовка и другие строки одной группы")
     return tables
 
 
@@ -934,15 +1169,24 @@ def subject_vocab():
     return sorted(names | set(EXTRA_SUBJECTS))
 
 
+def protect_compact_order(meta, tables):
+    """В мелкой сетке одна ошибка может сдвинуть все группы. Сохраняем картинку для сверки."""
+    if any(t.get("compact_recovery") for t in tables) and (
+            not meta.get("ocr_ok") or meta.get("ocr_uncertain") or meta.get("week_doubt") or meta.get("ocr_group_doubt")):
+        meta.update(ocr_ok=False, ocr_uncertain=True, groups_in_order=[], all_changes={})
+
+
 def retain_previous_on_failure(meta, old):
-    """A failed empty read is not evidence that previously published changes vanished."""
-    if meta.get('images') and not meta.get('ocr_ok') and not meta.get('all_changes'):
-        meta['ocr_uncertain'] = True
-        if old and old.get('all_changes'):
-            meta['all_changes'] = old['all_changes']
-            meta['groups_in_order'] = old.get('groups_in_order') or sorted(old['all_changes'])
-            meta['title'] = meta.get('title') or old.get('title', '')
-            meta['retained_previous'] = True
+    """Если не прочитана хотя бы одна страница, не смешиваем неполные строки с прежним расписанием."""
+    if not meta.get('images') or meta.get('ocr_ok'):
+        return meta
+    meta.update(ocr_uncertain=True, all_changes={}, groups_in_order=[])
+    meta.pop('retained_previous', None)
+    if old and old.get('all_changes') and (old.get('ocr_ok') is not False or old.get('retained_previous')):
+        meta['all_changes'] = old['all_changes']
+        meta['groups_in_order'] = old.get('groups_in_order') or sorted(old['all_changes'])
+        meta['title'] = old.get('title') or meta.get('title', '')
+        meta['retained_previous'] = True
     return meta
 
 
@@ -982,16 +1226,22 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
     now = dt.datetime.now(TZ)
     same_images = bool(old and [i["sha1"] for i in old["images"]] == [i["sha1"] for i in images])
     if same_images and not ocr_retry_due(old, now):
-        log(f"{date}: без изменений")
-        return False
+        # После оборванной записи хеши в JSON верны, а самого скана может не быть.
+        restored = False
+        for i, (img, blob) in enumerate(zip(old["images"], blobs), 1):
+            if img.get("file") in (f"{date}-{i}.png", f"{date}-{i}.jpg") and not matching_originals(out_dir, [img]):
+                write_atomic(out_dir / img["file"], blob)
+                restored = True
+        log(f"{date}: восстановлены исходные картинки" if restored else f"{date}: без изменений")
+        return restored
     if same_images:
         log(f"{date}: повторное распознавание после сбоя OCR")
 
+    # Не подменяем опубликованные сканы, пока не удалось открыть все страницы.
     tables = []
     for img, blob in zip(images, blobs):
-        write_atomic(out_dir / img["file"], blob)
         # шапка уже нашлась на предыдущей картинке дня — эта может быть продолжением таблицы без шапки
-        t = ocr_table(out_dir / img["file"], vocab, continued=any(x.get("in_table") for x in tables),
+        t = ocr_table(io.BytesIO(blob), vocab, continued=any(x.get("in_table") for x in tables),
                       alternate=same_images)
         if t.get("box"):
             img["table"] = t["box"]
@@ -1020,6 +1270,7 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
         "groups_in_order": sorted({r["group"] for t in tables for r in t["rows"] if r["group"]}),
         "all_changes": all_changes,
     }
+    protect_compact_order(meta, tables)
     apply_manual(meta)
     retain_previous_on_failure(meta, old)
     if same_images:
@@ -1028,15 +1279,11 @@ def process_block(block, session, vocab, out_dir=OUT_DIR, log=print):
             if key in old:
                 meta[key] = old[key]
         meta["ocr_retry_at"] = now.isoformat(timespec="minutes")
-        # A failed alternate read must not replace an earlier non-empty result.
-        if not meta["ocr_ok"] and old.get("all_changes"):
-            for key in ("all_changes", "groups_in_order", "title"):
-                if key in old:
-                    meta[key] = old[key]
-            meta["ocr_uncertain"] = True
-            meta["retained_previous"] = True
-    write_atomic(meta_path, json.dumps(meta, ensure_ascii=False, indent=1))
-    log(f"{date}: {len(images)} картинок, групп с заменами {len(all_changes)}, ocr_ok={meta['ocr_ok']}")
+    payload = json.dumps(meta, ensure_ascii=False, indent=1)
+    for img, blob in zip(images, blobs):
+        write_atomic(out_dir / img["file"], blob)
+    write_atomic(meta_path, payload)
+    log(f"{date}: {len(images)} картинок, групп с заменами {len(meta['all_changes'])}, ocr_ok={meta['ocr_ok']}")
     return True
 
 
@@ -1045,10 +1292,13 @@ def reprocess(out_dir=OUT_DIR, vocab=None, log=print):
     vocab = vocab or subject_vocab()
     for path in sorted(out_dir.glob("????-??-??.json")):
         meta = json.loads(path.read_text(encoding="utf-8"))
-        if meta.get("manual"):
+        if meta.get("manual") or meta.get("checked_by_hand"):
             log(f"{meta['date']}: замена сверена вручную — не трогаю")
             continue
         if not meta["images"]:
+            continue
+        if not matching_originals(out_dir, meta["images"]):
+            log(f"{meta['date']}: исходные изображения отсутствуют или изменились — нужна повторная загрузка")
             continue
         tables = []
         for i in meta["images"]:
@@ -1068,11 +1318,12 @@ def reprocess(out_dir=OUT_DIR, vocab=None, log=print):
                     week_doubt=week_doubt(meta["date"], next((t["title"] for t in tables if t.get("title")), "")),
                     groups_in_order=sorted({r["group"] for t in tables for r in t["rows"] if r["group"]}),
                     all_changes=all_changes)
+        protect_compact_order(meta, tables)
         apply_manual(meta)
         meta.pop('retained_previous', None)
         retain_previous_on_failure(meta, old)
         write_atomic(path, json.dumps(meta, ensure_ascii=False, indent=1))
-        log(f"{meta['date']}: групп с заменами {len(all_changes)}")
+        log(f"{meta['date']}: групп с заменами {len(meta['all_changes'])}")
 
 
 def write_index(out_dir=OUT_DIR, today=None):
@@ -1109,6 +1360,9 @@ def main():
         print(json.dumps(t, ensure_ascii=False, indent=1))
         return 0
 
+    if not args.offline:
+        apply_saved_reviews()
+
     # замены, присланные в беседу ВК (data/vk-incoming/) — разбираем до обращения к сайту техникума:
     # если тот лежит, распоряжение из беседы всё равно попадёт на сайт
     try:
@@ -1139,6 +1393,7 @@ def main():
         return 0
     vocab = subject_vocab()
     failed = []
+    unreadable = []
     try:
         for b in ochnoe:
             try:  # одна битая картинка (например, старого дня) не мешает разобрать остальные дни
@@ -1152,6 +1407,7 @@ def main():
                         meta = json.loads(path.read_text(encoding="utf-8"))
                         if meta.get("images") and meta.get("ocr_ok") is False:
                             failed.append(day)
+                            unreadable.append(day)
                             print(f"ОШИБКА {day}: распоряжение требует проверки (OCR)", file=sys.stderr)
             except Exception as e:  # noqa: BLE001
                 failed.append(b["date"])
@@ -1165,6 +1421,10 @@ def main():
     # ошибка — только если не удалось вообще ничего
     if not ochnoe:
         return 2
+    # Не путать успешную загрузку нечитаемой таблицы со сбоем сети или смешанной ошибкой.
+    if unreadable and failed == unreadable and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print("ocr_dates=" + ",".join(sorted(set(unreadable))), file=output)
     # хоть один день не разобрался — сбой (tools/health.py считает подряд и после трёх откроет задачу),
     # остальные дни при этом уже сохранены
     return 1 if failed else 0

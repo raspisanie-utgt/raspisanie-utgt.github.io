@@ -10,7 +10,7 @@ async function body(request){
  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  return JSON.parse(new TextDecoder().decode(bytes));
 }
-export default {async fetch(request,env){
+export default {async fetch(request,env,ctx){
  const path=new URL(request.url).pathname;
  if(request.method==='GET'&&path==='/health')return json({service:'utgt-vk-news',group_id:GROUP,configured:configured(env)});
  if(request.method==='GET'&&path==='/news.json'){
@@ -22,19 +22,35 @@ export default {async fetch(request,env){
  if(!configured(env)||!env.NEWS)return new Response('setup required',{status:503});
  let event;try{event=await body(request);}catch{return new Response('bad event',{status:400});}
  if(event?.group_id!==GROUP||!equal(event.secret,env.NEWS_CALLBACK_SECRET))return new Response('forbidden',{status:403});
- if(event.type==='confirmation')return new Response(env.NEWS_CONFIRMATION_CODE,{headers:{'Content-Type':'text/plain'}});
+ if(event.type==='confirmation'){
+  // An authenticated request reached this Worker. Only VK can confirm it accepted the reply.
+  ctx.waitUntil(env.NEWS.get(env.NEWS.idFromName(String(GROUP))).fetch('https://news/confirmation',{method:'POST'}).catch(()=>{}));
+  return new Response(env.NEWS_CONFIRMATION_CODE,{headers:{'Content-Type':'text/plain','Cache-Control':'no-store'}});
+ }
  if(event.type!=='wall_post_new')return new Response('ok');
  return env.NEWS.get(env.NEWS.idFromName(String(GROUP))).fetch(new Request('https://news/event',{method:'POST',body:JSON.stringify(event.object)}));
 }};
 export class NewsFeed {
  constructor(ctx){this.ctx=ctx;}
  async fetch(request){
+  const path=new URL(request.url).pathname;
+  if(path==='/confirmation'){
+   await this.ctx.storage.put('confirmationSeen',true);
+   return new Response('ok');
+  }
   const saved=await this.ctx.storage.get('feed')||{schema:1,group_id:GROUP,initialized:false,updated_at:null,items:[]};
-  if(new URL(request.url).pathname==='/feed')return json(saved);
+  if(path==='/feed'){
+   const seen=await this.ctx.storage.get(['confirmationSeen','filteredPostSeen']);
+   return json({...saved,confirmation_seen:seen.has('confirmationSeen'),post_seen:saved.initialized||seen.has('filteredPostSeen')});
+  }
   const post=await request.json();
   // Never publish private/paid/suggested/user-wall material, attachments, credentials or identity metadata.
   const valid=post&&Number.isSafeInteger(post.id)&&post.id>0&&post.owner_id===-GROUP&&post.from_id===-GROUP&&post.post_type==='post'&&Number.isSafeInteger(post.date)&&post.date>0&&post.date<=Date.now()/1000+300&&typeof post.text==='string'&&post.text.trim().length>0&&post.text.length<=30000;
-  if(!valid||post.friends_only||post.marked_as_ads||post.donut?.is_donut)return new Response('ok');
+  if(!valid||post.friends_only||post.marked_as_ads||post.donut?.is_donut){
+   // Record only that a signed wall event arrived. Discard its content.
+   if(!saved.initialized)await this.ctx.storage.put('filteredPostSeen',true);
+   return new Response('ok');
+  }
   // Serialized by storage transaction: duplicate/retried events never create duplicate posts.
   await this.ctx.storage.transaction(async store=>{
    const current=await store.get('feed')||saved;

@@ -4,3 +4,5 @@ __pycache__/
 _preview/
 _proverka/
 node_modules/
+.wrangler/
+.dev.vars*
