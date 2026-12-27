@@ -301,3 +301,28 @@ def test_explicit_multiline_report_preserves_text_but_not_sender():
     assert len(repo.issues) == 1
     assert all(line in repo.bodies[0] for line in ("Ошибка у 11-А", "Не та аудитория"))
     assert "anya_secret" not in repo.bodies[0]
+
+
+@pytest.mark.parametrize("field,entities", [("text", "entities"), ("caption", "caption_entities")])
+def test_report_rejects_telegram_phone_before_public_issue(field, entities):
+    # Fictional number. The existing local-number regexp does not match it.
+    prefix, phone = "/report Ошибка у 31-Д ", "+1-202-555-0100"
+    message = {"chat": {"type": "private", "id": 42}, field: prefix + phone, entities: [
+        {"type": "bot_command", "offset": 0, "length": 7},
+        {"type": "phone_number", "offset": len(prefix), "length": len(phone)},
+    ]}
+    bot, repo, logs = FakeBot([{"update_id": 101, "message": message}]), FakeRepo(), []
+    assert T.run(bot, repo, logs.append) == 0
+    assert not repo.issues and not getattr(repo, "bodies", [])
+    assert not any(phone in line for line in logs)
+    assert [p["text"] for m, p in bot.calls if m == "sendMessage"] == [T.PRIVATE_NOTICE]
+    assert bot.calls[-1] == ("getUpdates", {"offset": 102, "timeout": 0})
+
+
+def test_report_with_formatting_and_room_is_still_accepted():
+    message = msg("/report Ошибка у 31-Д в 1-31")
+    message["entities"] = [{"type": "bot_command", "offset": 0, "length": 7},
+                           {"type": "bold", "offset": 8, "length": 6}]
+    bot, repo = FakeBot([{"update_id": 102, "message": message}]), FakeRepo()
+    assert T.run(bot, repo, lambda *_: None) == 1
+    assert "1-31" in repo.bodies[0]

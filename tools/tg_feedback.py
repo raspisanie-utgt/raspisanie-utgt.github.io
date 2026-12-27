@@ -207,7 +207,13 @@ def handle(msg, bot, repo, log, assignee=None, update_id=None):
             say(bot, chat, PUBLIC_OPT_IN, log)
         return False
     text = match.group(1).strip()
-    if PRIVATE.search(text):
+    # Telegram may mark a phone number outside the formats covered by PRIVATE.
+    has_phone = any(
+        isinstance(entity, dict) and entity.get("type") == "phone_number"
+        for field in ("entities", "caption_entities")
+        for entity in (msg.get(field) or ())
+    )
+    if has_phone or PRIVATE.search(text):
         say(bot, chat, PRIVATE_NOTICE, log)
         return False
     issue = issue_for({"text": text})
