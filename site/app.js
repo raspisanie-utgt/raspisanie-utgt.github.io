@@ -376,6 +376,12 @@
     $("dayHead").hidden = state.offset === "week";
     $("langSwitch").hidden = !!state.teacher;
     $("langToggle").checked = lang() === "немецкий";
+    var quest = $("questEntry");
+    if (quest) {
+      quest.hidden = !!state.teacher || !g;
+      if (!quest.hidden) quest.href = "zachet/?group=" + encodeURIComponent(g)
+        + "&lang=" + ($("langToggle").checked ? "de" : "en");
+    }
     $("dayView").hidden = state.offset === "week";
     $("infoBtn").hidden = state.offset === "week";
     $("weekView").hidden = state.offset !== "week";

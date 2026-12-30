@@ -273,6 +273,16 @@ h1::first-letter { text-transform: uppercase; }
 /* «Поделиться» — неприметной надписью справа от подсказки: нужна редко */
 .hint-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .hint-row .hint { flex: 1; }
+.quest-entry {
+  display: flex; align-items: center; gap: 12px; padding: 13px 15px; margin: 14px 0;
+  background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 15px;
+  text-decoration: none; text-align: left; line-height: 1.28;
+}
+.quest-entry svg { width: 27px; color: var(--accent); flex: none; }
+.quest-entry small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.quest-entry strong { margin-left: auto; color: var(--accent); font-size: 14px; }
+.quest-entry:is(:hover, :focus-visible) { border-color: var(--accent); }
+@media (max-width: 350px) { .quest-entry svg { display: none; } }
 .share-btn {
   flex: none; margin: 10px 2px 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted);
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer;

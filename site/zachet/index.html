@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111a34">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Зачётный квест · УТЖТ</title>
+  <link rel="icon" href="book.svg">
+  <link rel="stylesheet" href="game.css?v=3">
+  <script defer src="subjects.js?v=2"></script>
+  <script defer src="specialties.js?v=2"></script>
+  <script defer src="roster.js?v=2"></script>
+  <script defer src="session.js?v=3"></script>
+  <script defer src="pixel.js?v=2"></script>
+  <script defer src="game.js?v=3"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded',function(){
+      if(document.documentElement.dataset.questReady)return;
+      var message=document.getElementById('loadError');
+      message.querySelector('a').href=location.href;
+      message.hidden=false;
+      if(!getComputedStyle(document.documentElement).getPropertyValue('--base')){
+        document.body.replaceChildren(message);
+      }else{
+        document.querySelectorAll('main, #picker, #duel, #badge, #sound, #help').forEach(function(el){el.hidden=true;});
+      }
+    });
+  </script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+  <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM17 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="loud" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+  <symbol id="q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3v.2"/></symbol>
+  <symbol id="clue" viewBox="0 0 24 24"><path d="M8 16v-1a7 7 0 1 1 8 0v1Zm1 3h6m-5 3h4M10 9l2 2 2-2m-2 2v5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 19V5q0-2 2-2h13v14H6a2 2 0 1 0 0 4h13m-1-4v4M9 3v14m3-9h4"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="retry" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5Zm8 18v-6h6M9 8h6m-6 4h3"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+</svg>
+<div class="shell">
+  <header>
+    <a class="icon" href="../" aria-label="К расписанию" title="К расписанию"><svg><use href="#back"/></svg></a>
+    <h1>Зачётный <span>квест</span></h1>
+    <button id="badge" hidden><span></span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
+    <button class="icon" id="sound" aria-label="Включить звук"><svg><use href="#muted"/></svg></button>
+    <button class="icon" id="help" aria-label="Как играть" title="Как играть"><svg><use href="#q"/></svg></button>
+  </header>
+  <section id="picker" hidden aria-labelledby="pickTitle">
+    <div class="poster">
+      <canvas id="illustration" width="240" height="236" aria-hidden="true"></canvas>
+      <div class="intro"><h2>Закрой сессию!</h2><p>Найди преподавателей по подсказкам. Два верных ответа — и зачёт твой.</p></div>
+    </div>
+    <div class="settings">
+      <h2 id="pickTitle" tabindex="-1">Выбери группу</h2>
+      <p id="inviteError" role="alert" hidden>Ссылка на вызов неполная или повреждена. Попроси друга скопировать её заново или продолжи свою игру.</p>
+      <div id="groups"></div>
+      <div class="label">Подгруппа</div>
+      <div class="switcher" role="group" aria-label="Подгруппа">
+        <button data-lang="en">Английский</button>
+        <button data-lang="de">Немецкий</button>
+      </div>
+      <div class="label">Режим игры</div>
+      <div class="switcher" role="group" aria-label="Режим игры">
+        <button data-mode="quick">Быстрая игра<small>4 преподавателя</small></button>
+        <button data-mode="all">Марафон<small id="marathonSize">Все преподаватели</small></button>
+      </div>
+      <button id="play" class="call gold" disabled><span>Выбери группу</span><svg><use href="#right"/></svg></button>
+      <p class="pickNote" id="pickNote" aria-live="polite">Прогресс каждой группы сохраняется отдельно.</p>
+    </div>
+  </section>
+  <main hidden>
+    <section class="mission" aria-label="Текущее задание">
+      <div id="mission" aria-live="polite"></div>
+      <button class="call hint" id="hint"><svg><use href="#clue"/></svg><span>Подсказка</span></button>
+    </section>
+    <section class="map" aria-label="Карта техникума">
+      <nav aria-label="Выбор корпуса">
+        <button id="b0" aria-pressed="true">Корпус 1</button>
+        <button id="b1" aria-pressed="false">Корпус 2</button>
+      </nav>
+      <div id="world">
+        <canvas id="scene" width="240" height="236" aria-hidden="true"></canvas>
+        <canvas id="actors" width="240" height="236" aria-hidden="true"></canvas>
+        <div id="doors" role="group" aria-label="Аудитории"></div>
+        <button class="cat" id="cat" aria-label="Погладить кота" title="Погладить кота"></button>
+        <div class="bubble" id="bubble" hidden><span id="notice" role="status"></span>
+          <button class="icon" aria-label="Закрыть подсказку" id="closeTip"><svg><use href="#x"/></svg></button>
+        </div>
+      </div>
+      <div id="instruction"><span class="cursor" aria-hidden="true">▸</span> <span id="instructionText">Нажми на дверь, чтобы войти</span></div>
+    </section>
+    <div class="mobileTools">
+      <button class="call hint" id="hintMobile"><svg><use href="#clue"/></svg><span>Подсказка</span></button>
+      <button class="call bookBtn" id="bookBtn"><svg><use href="#book"/></svg>Зачётка <b id="score"></b></button>
+    </div>
+    <aside id="ledger" class="ledger" aria-label="Зачётка"></aside>
+    <section class="footer"><button id="perks" aria-label="Как получить шпаргалку"></button><button id="new"><svg><use href="#retry"/></svg>Заново</button></section>
+  </main>
+  <div id="duel" hidden><strong>Вызов</strong><span id="duelInfo"></span><button id="leave">В свою игру</button></div>
+  <p id="loadError" role="alert" hidden>Игра не загрузилась. Проверь соединение и <a href="">попробуй ещё раз</a>.</p>
+  <p id="temporary" hidden>Хранилище недоступно. Прогресс сохранится только до закрытия страницы.</p>
+  <noscript>Для игры включи JavaScript.</noscript>
+</div>
+<dialog id="dialog" aria-labelledby="modalHeading">
+  <button class="icon" aria-label="Закрыть" id="dismiss" autofocus><svg><use href="#x"/></svg></button>
+  <div id="content"></div>
+</dialog>
+</body></html>
